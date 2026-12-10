@@ -1,0 +1,3266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>インクリスマパチピンボール</title>
+<style>
+:root{
+  --bg:#0b0e1a; --panel:#151a2e; --panel2:#1d2440; --line:#2a3358;
+  --text:#eef1fb; --sub:#98a0c3;
+  --gold:#ffd166; --red:#ef476f; --green:#06d6a0; --blue:#4cc9f0;
+  --bronze:#cd7f32; --silver:#c8d0e0; --gold2:#ffd700; --rainbow:#b28dff;
+}
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
+  font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic',system-ui,sans-serif;
+  overscroll-behavior:none; }
+body{ display:flex; justify-content:center; min-height:100vh; user-select:none; }
+#app{ width:100%; max-width:520px; display:flex; flex-direction:column; gap:10px; padding:12px 12px 24px; }
+
+header{ display:flex; align-items:baseline; justify-content:space-between; }
+header h1{ font-size:17px; margin:0; letter-spacing:.08em; color:var(--gold); }
+#totalScore{ font-size:13px; color:var(--sub); }
+#totalScore b{ color:var(--text); font-size:15px; }
+
+.panel{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; }
+
+/* 資源ボックス */
+#resBox{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+#poolBox{ display:flex; align-items:baseline; gap:8px; }
+#poolBox .lbl{ font-size:13px; color:var(--sub); }
+#poolNum{ font-size:30px; font-weight:800; color:var(--gold); font-variant-numeric:tabular-nums; line-height:1; }
+#poolRate{ font-size:12px; color:var(--green); font-variant-numeric:tabular-nums; }
+#mbChips{ display:flex; gap:6px; flex-wrap:wrap; }
+.chip{ font-size:11px; padding:3px 8px; border-radius:999px; border:1px solid var(--line); background:var(--panel2); color:var(--sub); }
+.chip b{ color:var(--text); font-variant-numeric:tabular-nums; }
+.chip.c-bronze{ border-color:var(--bronze); } .chip.c-silver{ border-color:var(--silver); }
+.chip.c-gold{ border-color:var(--gold2); } .chip.c-rainbow{ border-color:var(--rainbow); }
+
+/* ボード ── 実機「e SAO 夜空」の筐体枠（task6-A）
+   方針: **盤の形は canvas 側が決める**（物理壁 w1..w4 + 弧 kTL/kTR/kBR/kBL がカプセル轮廓。
+   09-pachinko.js drawPcCabinetFrame が同じ曲率で枠を描く）。CSS は「額縁の厚みと艶」だけを担当し、
+   角丸は canvas の轮廓(盤360x640 で r34 ≈ CSS 46px)に寄せる。CSS だけで盤を切り抜くと
+   物理/描画/CSS の三つが食い違う（task6 の「枠らしくない」原因）。*/
+#boardWrap{ position:relative; width:100%; overflow:hidden;
+  padding:6px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, #2b3557 0%, transparent 60%),
+    linear-gradient(180deg, #1c2340 0%, #10142a 45%, #0b0e1a 100%);
+  border:2px solid #333f5f; border-radius:46px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 10px 26px rgba(0,0,0,.45); }
+#boardWrap::before{ /* 額縁の内側：光るインナーライン（実機のシルバーモールド風） */
+  content:''; position:absolute; inset:3px; border-radius:43px;
+  border:1px solid rgba(143,160,200,.4); box-shadow: inset 0 0 18px rgba(127,212,255,.10);
+  pointer-events:none; }
+#boardWrap::after{ /* 外側のハイライト（筐体の艶） */
+  content:''; position:absolute; inset:0; border-radius:46px;
+  border:1px solid rgba(255,255,255,.07); pointer-events:none; }
+#gameCanvas{ display:block; width:100%; touch-action:none; cursor:pointer; background:#0b0e1a; }
+#fireHint{ position:absolute; top:8px; left:0; right:0; text-align:center; font-size:10px; color:var(--sub); pointer-events:none; }
+
+/* 確率通過テロップ（パチンコfg表示時のみ: どの確率を通過したか） */
+#telex{ position:absolute; left:8px; right:8px; bottom:10px; display:flex; flex-direction:column-reverse; gap:2px; pointer-events:none; z-index:5; }
+.pcTele{ font-size:10px; font-weight:700; letter-spacing:.04em; text-align:center; padding:2px 8px; border-radius:6px;
+  background:rgba(11,14,26,.72); border:1px solid var(--line); color:var(--text); }
+.pcTele.t-good{ color:var(--gold); border-color:var(--gold); }
+.pcTele.t-epic{ font-size:12px; color:var(--rainbow); border-color:var(--rainbow); animation:telePulse .8s ease-in-out infinite; }
+@keyframes telePulse{ 50%{ opacity:.6; } }
+
+/* ピンボール操作パネル（task3） */
+#pbPanel .pb-row{ display:flex; align-items:center; gap:8px; }
+#pbPanel .pb-lbl{ font-size:12px; color:var(--sub); }
+#pbPanel .pb-row + .pb-row{ margin-top:8px; }
+#pbRankRow{ flex:1; display:flex; gap:6px; flex-wrap:wrap; }
+#pbRankRow button{ flex:1; min-width:0; padding:8px 2px; font-size:12px; font-weight:700; border-radius:8px;
+  border:1px solid var(--line); background:var(--panel2); color:var(--sub); cursor:pointer; }
+#pbRankRow button.sel{ background:var(--gold); border-color:var(--gold); color:#20242f; }
+#pbRankRow button:disabled{ opacity:.45; cursor:default; }
+#pbSaverBtn{ flex-shrink:0; min-width:86px; font-size:12px; font-weight:700; padding:8px 10px; border-radius:8px;
+  border:1px solid var(--line); background:var(--green); color:#06251c; cursor:pointer; }
+#pbSaverBtn.off{ background:var(--line); color:var(--sub); }
+
+/* バックグラウンド表示 */
+#bgStrip{ display:flex; flex-direction:column; gap:6px; font-size:12px; }
+#bgStrip .line{ display:flex; justify-content:space-between; gap:8px; background:var(--panel2); border-radius:8px; padding:6px 10px; font-variant-numeric:tabular-nums; }
+#bgStrip .line .k{ color:var(--sub); }
+#bgStrip .line .v{ color:var(--text); text-align:right; }
+#bgStrip .line .v .idle{ color:var(--red); }
+
+/* 強化 */
+#upgList{ display:flex; flex-direction:column; gap:8px; }
+.upg{ display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.upg .info{ flex:1; min-width:0; }
+.upg .name{ font-size:13px; font-weight:700; }
+.upg .name .lv{ color:var(--sub); font-weight:400; font-size:11px; margin-left:6px; }
+.upg .desc{ font-size:11px; color:var(--sub); margin-top:2px; }
+.upg button{ flex-shrink:0; min-width:86px; font-size:12px; font-weight:700; padding:8px 10px; border:none; border-radius:8px;
+  background:var(--gold); color:#20242f; cursor:pointer; transition:transform .08s, opacity .15s; }
+.upg button:active{ transform:scale(.95); }
+.upg button:disabled{ background:var(--line); color:var(--sub); cursor:default; }
+.upg .maxed{ flex-shrink:0; font-size:11px; color:var(--green); }
+#upgTitle{ margin:0 0 10px; font-size:13px; color:var(--sub); }
+
+/* タブ */
+#tabs{ display:flex; gap:8px; }
+#tabs button{ flex:1; padding:10px 4px; font-size:13px; font-weight:700; border-radius:10px; border:1px solid var(--line);
+  background:var(--panel); color:var(--sub); cursor:pointer; }
+#tabs button.on{ background:var(--gold); border-color:var(--gold); color:#20242f; }
+#tabs button.locked{ opacity:.55; }
+
+/* モーダル / トースト */
+#overlay{ position:fixed; inset:0; background:rgba(5,7,15,.8); display:flex; align-items:center; justify-content:center; z-index:50; }
+#overlay .card{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; width:min(88vw,380px); }
+#overlay h2{ margin:0 0 10px; font-size:16px; color:var(--gold); }
+#offBody{ font-size:13px; color:var(--text); line-height:1.9; font-variant-numeric:tabular-nums; }
+#offBody .muted{ color:var(--sub); font-size:11px; }
+#offClose{ margin-top:16px; width:100%; padding:12px; font-size:14px; font-weight:700; border:none; border-radius:10px; background:var(--gold); color:#20242f; cursor:pointer; }
+#toast{ position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line);
+  padding:8px 16px; border-radius:999px; font-size:12px; opacity:0; transition:opacity .25s; z-index:60; pointer-events:none; white-space:nowrap; }
+#saveFlash{ position:fixed; top:10px; right:12px; font-size:12px; color:var(--sub); opacity:0; transition:opacity .3s; z-index:60; }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>インクリスマパチピンボール</h1>
+    <div id="totalScore">スコア <b>0</b></div>
+  </header>
+
+  <div id="resBox" class="panel">
+    <div id="poolBox">
+      <span class="lbl">スマートボール玉</span>
+      <span id="poolNum">0</span>
+      <span id="poolRate">+0.0/s</span>
+    </div>
+    <div id="mbChips"></div>
+  </div>
+
+  <div id="boardWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="fireHint">タップで玉を発射（無料）</div>
+    <div id="telex"></div>
+  </div>
+
+  <div id="pbPanel" class="panel" style="display:none">
+    <div class="pb-row"><span class="pb-lbl">ボールセーバー</span><button id="pbSaverBtn">ON</button></div>
+    <div class="pb-row"><span class="pb-lbl">使う倍率玉</span><div id="pbRankRow"></div></div>
+  </div>
+
+  <div id="bgStrip" class="panel">
+    <div class="line"><span class="k">🟡 スマボ</span><span class="v" id="bgLine1">-</span></div>
+    <div class="line"><span class="k">🔴 パチンコ</span><span class="v" id="bgLine2">-</span></div>
+    <div class="line"><span class="k">⚪ ピンボール</span><span class="v" id="bgLine3">-</span></div>
+  </div>
+
+  <div class="panel">
+    <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
+    <div id="upgList"></div>
+  </div>
+
+  <nav id="tabs">
+    <button data-layer="smartball" class="on">スマートボール</button>
+    <button data-layer="pachinko">パチンコ</button>
+    <button data-layer="pinball">ピンボール</button>
+  </nav>
+</div>
+
+<div id="overlay" style="display:none">
+  <div class="card">
+    <h2>離脱中に稼働しました</h2>
+    <div id="offBody"></div>
+    <button id="offClose">受け取る</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="saveFlash">💾 保存</div>
+
+<script>
+'use strict';
+/* ════════════════════════════════════════════════════════════════
+   ① CONFIG — 全調整ノブの単一データソース（task2以降で config.js へ分離可）
+   ════════════════════════════════════════════════════════════════ */
+const CONFIG = {
+  meta: {
+    title: 'インクリスマパチピンボール',
+    saveKey: 'incrementalPachinPinball_v1',
+    saveVersion: 4,
+    tickHz: 1,                 // バックグラウンド処理の周波数
+    offlineCapSec: 8 * 3600,   // オフライン進行上限 8時間
+    startup: { smartBall: 60 },// 新規データ初期所持（パチンコ投資バッファ用。打ち出しは毎秒1玉で消費されるため）
+  },
+
+  // 共有物理定数（3台共用。PHYS getter 経由で参照 → コンソールで変更すると物理に即反映）
+  physics: {
+    boardW: 360, boardH: 640,          // 台サイズ（論理px。変更後は __game.rebuild() で canvas 再サイズ）
+    ballR: 9, pegR: 8,                 // 玉半径 / 釘半径
+    gravity: 1500,                     // 重力 px/s²
+    pegRest: 0.55, wallRest: 0.5,      // 反発係数（釘 / 外壁）
+    airDrag: 0.9992,                   // 空気抵抗（1/120s 当りに適用）
+    pegJitter: 10,                     // 釘バウンドの乱流（スマボ/パチ共用。ピンは12 = pinball.geo）
+    dragRefFps: 120,                   // 空気抵抗の基準フレームレート
+    subStep: 0.008, maxSubSteps: 8,    // 物理積分の固定サブステップ
+    stall: { yBelow: 130, speedBelow: 25, after: 2, kickVx: 130, kickVy: 60 }, // 滞留対策（スマボ/パチ。ピンは pinball.geo 独自）
+    spawn: { y: 26, vy: 60, aimTime: 0.85, jitter: 8, clampX: 18 }, // 発射（スマボ/パチが共有）
+  },
+
+  smartball: {
+    baseFireRate: 1.0,         // 打ち出し 玉/秒
+    fireRateCap: 8.0,          // 発射速度の上限
+    basePayoutMult: 1.0,       // 平均払い出し倍率（パイプ期待値 1.0玉 × この倍率）
+    payoutMultCap: 3.0,
+    maxBalls: 12,              // 台上の最大玉数（超過時は発射保留＝スロットル）
+    // 底面のパイプ表: width=幅比率, out=払い出し玉数。期待値 = Σ(width×out) = 1.0
+    pipes: [
+      { id: 'waste', width: 0.06, out: 0, label: '',     color: '#3a1220' },
+      { id: 'miss',  width: 0.34, out: 0, label: 'MISS', color: '#232a45' },
+      { id: 'one',   width: 0.40, out: 1, label: '×1',   color: '#0f3d33' },
+      { id: 'three', width: 0.20, out: 3, label: '×3',   color: '#4a3a10' },
+    ],
+    // 台レイアウト（見た目専用: 経済は pipes 表サンプリングで独立 → rawExpect再キャリブ不要）
+    geo: {
+      pegs: { rows: [150, 225, 300], cols: 5, x0: 42, spacing: 70, offset: 35, margin: 26 },
+      pipeTop: 490,
+      resolveY: 555,                   // 玉の消滅ライン（y - ballR > resolveY）
+      maxLife: 15,
+      topRest: 0.3,                    // 天板反発
+      pop: { y: 552, rise: 28, life: 1, clamp: 24 }, // 払い出しポップ
+      manualCooldown: 0.35,            // 手動発射クールダウン
+    },
+  },
+
+  pachinko: {
+    enabled: true,             // false にするとスマートボール玉を消費しない（デバッグ用）
+    // ══ 実機の投資構造（task5: 発射と回転の分離）══════════════════════════
+    // launchRate = 打ち出し 玉/秒（実機 ≈4.15玉/s = 約250玉/分）。玉は物理を流れるだけで、
+    //   それ自体は回転を増やさない。回転 = ヘソ(左)/電チュー(右) 入賞1回 = 保留1個。
+    // resMax = 保留上限（実機 4個）。満杯時の入賞は無効（玉を溢れさせる）→ resOverflow に計上。
+    // 保留消化の律速 = effectMs（normal 1600ms）。消化時に当否ロールと演出が走る。
+    launchRate: 4.2,
+    resMax: 4,
+    // デバッグフラグ（task6）: true で発射は玉を消費せず残数チェックもしない。
+    //   状態(state)ではなく設定側に置く → state.resources.smartBall に Infinity を入れず save は壊れない。
+    //   産出側（スマートボール層）・オフライン経済の数値は変えない。
+    infiniteBalls: true,
+    // ═ e SAO アリシゼーション 夜空（京楽・実機構造を継承。確率は本ゲームテンポへ再キャリブ）══
+    // 実機: 通常時1/199.9・フェアスタート(5玉に1玉が回転体→1/3ヘソ)・右打ち1/51.6・
+    //       300-A(SRへ)48.5% / 300-B 50% / 3000〜9000(Epilogue)1.5%・SR ST53・WoU ST70・天井なし。
+    // 本ゲーム（ユーザー承認済みの方針）:
+    //   テンポ B: 構造は実機風、当選確率は初当たり≈8分(≈480回転)へ再調整（実機だと35〜50分）
+    //   倍率玉 A: セッション種別でランク化（LAST FLOOR=銅 / SR=銀 / WoU=金 / LT=虹）
+    //   天井: 実機は天井なしだが配分保証として floor を維持（8hオフライン上限との整合）
+    fair: {
+      spinner: 0.2,            // フェアスタート回転体率（実機 5玉に1玉）
+      hesoFromSpinner: 0.33,   // 回転体のヘソ入賞率（実機 1/3）→ 実効 1/15
+    },
+    plus: { prob: 0.012 },     // Plus Start アシスト（実機より太め=テンポ補正）
+    chuckerProb: 0.92,         // 右打ち中の電チュー入賞率（実機は右打ちコボシゼロ≈全玉入賞。オフライン側の始動率）
+    baseHesoProb: 0.066,       // ヘソ(HEART)入賞率（実機実効 1/15）。fair/plus の乗算効果込みの目安
+    hesoProbCap: 0.20,         // HEART入賞率の上限（pcHeso強化・fg釘読み込み）
+    baseHitProb: 1 / 33,       // ヘソ入賞時の大当り率（実機 1/199.9 → 8分テンポダイヤ: 1/15×1/33≈1/500/玉 → 初当たり≈8.3分）
+    hitProbCap: 0.06,
+    battleWin: 0.473,          // LAST FLOOR BATTLE 勝利率 → SWORD RUSH（実機48.5%≈47.3+1.5）
+    battleWinCap: 0.70,
+    winSplit: {                // 大当りの振り分け（実機: 300-A 48.5 / 300-B 50 / Epilogue 1.5）
+      epilogue: 0.015,         // EPILOGUE（LT=虹）。バト勝率から差し引き
+      lastFloor: 0.485,        // LAST FLOOR（銅）
+      code871: 0.5,            // CODE:871（銅）
+    },
+    payout: {
+      lastFloor: 300,          // 実機 2R≈300（実機比16枚 = 本ゲーム出玉100=5個換算に等しい値）
+      code871: 300,
+      rush: 1500,              // SWORD RUSH / WoU の右打ち当選（実機 10R≈1500）
+      epilogueRange: [1500, 4500],   // EPILOGUE LT（実機 3000〜9000 → 本ゲームテンポで引き下げ）
+      swordDriveRange: [1500, 7500], // WoU の SWORD DRIVE LT（実機 1500〜7500+α、3000以上が9割超）
+    },
+    rush: {
+      st: 53,                  // SWORD RUSH 回転数（実機 ST53）
+      rightProb: 1 / 51.6,     // 右打ち当選率（実機値。8分ダイヤは hitProb 側で補正済み）
+      continue: 0.65,          // ST継続率（実機公式値。振分け表との矛盾時は公式値優先）
+      willBlade: { fire: 0.55, win: 0.4, decide: 0.65 }, // 決意の刃: 発生55%×成功40%→WoU / 決戦65%→EPILOGUE(LT)
+    },
+    wou: {
+      st: 70,                  // WOU 回転数（実機 ST70）
+      rightProb: 1 / 51.6,
+      continue: 0.75,          // ST継続率（実機公式値）
+      swordDrive: 0.4,         // SWORD DRIVE 発生率（実機約40% = 虹LT）
+      driveMin: 0.10,
+    },
+    sessionRank: {             // セッション種別 → 倍率玉ランク（方針A: 連荘数方式は全廃）
+      lastFloor: 'bronze', code871: 'bronze', sr: 'silver', wou: 'gold',
+      epilogue: 'rainbow', swordDrive: 'rainbow',
+    },
+    floor: 1500,               // 天井「回転」数（=ヘソ入賞回数。玉数ではない。実機は天井なし。配分保証として維持）
+    returnRateCap: 3.0,        // 還元率の上限（実機≈101%だが成長経路として余裕を持たせた値）
+    convertNeed: 500,          // 出玉500 = 倍率玉1個（実機 10R=3個に整合: 1500/500=3。スロット53個の飽和抑制）
+    convertNeedMin: 200,       // 強化で200まで低下
+    foreground: {              // フォアグラウンドで打つと小ボーナス（task2使用）
+      payoutMult: 1.10,
+      startProbBonus: 0.005,
+    },
+    effectMs: { normal: 1600, rush: 2600, big: 3400 }, // 保留1個の消化時間＝1回転の演出時間（normal=LF/871 / rush=SR・WoU右 / big=EPI・SWORD DRIVE。タップでスキップ可）
+    renderBallCap: 200,        // 出玉トレー描画の玉数上限（超過分は ×N 表示）
+    maxBalls: 24,              // 台上の最大玉数（超過時に発射保留＝セーフティ）
+    ranks: [                   // min/max（連荘数方式）は廃止 → セッション種別から付与（sessionRank 参照）
+      { id: 'bronze',  label: '銅', mult: 1,  color: '#cd7f32' },
+      { id: 'silver',  label: '銀', mult: 3,  color: '#c8d0e0' },
+      { id: 'gold',    label: '金', mult: 10, color: '#ffd700' },
+      { id: 'rainbow', label: '虹', mult: 30, color: '#b28dff' },
+    ],
+    // 台レイアウト（実機風: 下中央発射 → 上中央 FAIR START回転体 → 直下 HEART。視覚のみ・経済=rollPachFire確率。
+    // guide/lip・2口dest を大きく変えると「見た目=統計」の収束が変わるので、変更後は必ず smoke-test-sao.js §8/§14(flight) で検証）
+    // 台レイアウト（実機風: 下中央発射 → 上 FAIR START回転体 → 直下 HEART。実物理 PachinkoPhysics + SAO夜空板が経済を駆動。
+    // guide/lip・2口dest は実機構造で表現 → 座標は板 JSON(SAO_BOARD_V2) 管理。見た目変更は __game で検証）
+    geo: {
+      // 大画面（実機と同じく上部が大型LCD。全面640の約1/3 = 40..204）
+      // 釘盤帯 = y 210..640（430px）。session 帯 6..38 の直下、釘盤の直上。
+      // 大画面（実機と同じく上部が大型LCD）。task6-A: カプセル枠の内縁(x12..348)に収める。
+      screen: { x: 14, y: 40, w: 332, h: 164 },
+      fieldTop: 204,               // 釘盤帯の上限（=screen 下端。render の境界枠）
+      trayTop: 587,
+      tray: { margin: 8, bandH: 38, dots: { cols: 50, dx: 6.8, ox: 14, oy: 14, rowH: 8, r: 2.6, maxRow: 38 } },
+      pop: { rise: 26, life: 1.1 },
+    },
+  },
+
+  pinball: {
+    baseScorePerBall: 3000,    // 銅玉1個あたり期待スコア（銀=×3、金=×10、虹=×30）
+    stockBonusPer: 0.01,       // 基礎倍率 +1% / 残機1個
+    stockBonusCap: 0.30,       // ストック消化ボーナス上限 +30%
+    slots: { bronze: 30, silver: 15, gold: 5, rainbow: 3 },
+    overflowPerMult: 300,      // 仮置き：スロット超過分 = 300pt × ランク倍率 としてスコア換算（プレイ期待値の約1/10）
+    scorePerLevel: 0.05,       // スコア強化ノードごとの期待スコア +5%（足し算）
+    perGate: 2,                // 生ポイント: ゲート入賞
+    perPeg: 1,                 // 生ポイント: 釘ヒット
+    perSling: 10,              // 生ポイント: スリングポップ
+    perSaver: 50,              // 生ポイント: セーバーが玉を戻した時
+    rawExpect: 241,            // キャリブレーション: 手動フリッパーあり(そこそこ上達・プレイ90s)の期待生ポイント実測値。1プレイスコア = Σraw × (baseScorePerBall/rawExpect) × 倍率 → 上達プレイ≒3000pt、放置≒700pt
+    playMaxLifeSec: 90,        // 安全弁: プレイ90秒超で強制失玉
+    flipSpeed: 13,             // フリッパー回転速度 rad/s（手動のみ・難度は固定 = spec）
+    autoFlipper: {             // 将来の自動操作用（spec: 現状OFF・非公開）
+      enabled: false,
+      efficiency: 0.3,
+    },
+    ballSaver: {               // ボールセーバー（数秒だけ玉を戻す）
+      enabled: true,
+      durationSec: 5,
+      maxPerPlay: 1,
+    },
+    // 台レイアウト（実物理: フリッパー/釘/スリング/ゲートが期待スコアに影響 → 変更後は rawExpect 再キャリブ必須）
+    geo: {
+      pegs: { rows: [250, 295, 340, 385, 430, 475], cols: 5, x0: 42, spacing: 70, offset: 35, margin: 26 },
+      channel: { x0: 170, x1: 190, top: 26, bottom: 532 }, // 発射チャネル（チャネル内釘は装飾・非衝突）
+      enterY: 430, enterPad: 4,        // launching → メインフィールド入口判定
+      pocket: { y: 572, x0: 150, x1: 210, centerDepth: 60 }, // ギャター線 + 中央ドレインの描画深さ
+      drainY: 20,                      // 中央ドレイン = boardH + drainY（画面外落下）
+      airDrag: 0.9995, maxSpeed: 2200,
+      top: { y: 35, rest: 0.42, vxDamp: 0.5 }, // 天板
+      pegJitter: 12, pegCd: 0.15,
+      gates: [ { x: 112, y: 440 }, { x: 180, y: 440 }, { x: 248, y: 440 } ],
+      gate: { sensor: 6, cd: 0.15 },
+      slings: [ { x: 60, y: 505, r: 22 }, { x: 300, y: 505, r: 22 } ],
+      sling: { rest: 1.6, boost: 420, cd: 0.25 },
+      flip: {
+        len: 60, r: 8, restitution: 0.35, upThresh: 0.35,
+        flippers: [                      // 角度は度（コード側でラジアン変換）
+          { x: 128, y: 548, rest: 30, active: -14 },
+          { x: 232, y: 548, rest: 150, active: 194 },
+        ],
+      },
+      saverKick: { vyK: 0.6, vyAdd: 180, vxK: 0.6, vxAdd: 60 }, // セーバー回収のブースト
+      stall: { yBelow: 130, yAbove: 580, speedBelow: 40, after: 2, kickVx: 140, kickVxVar: 120, kickVy: 120, kickVyVar: 100 }, // 滞留対策（フィールド域）
+      launch: { yOff: 8, vx: 6, vy: 1600, vyVar: 60 }, // プランジャー発射
+      tapFlip: { left: 160, right: 200 }, // タップ領域（左 < left / 右 > right / 中央=発射）
+      pop: { rise: 26, life: 1, clamp: 22 },
+      endFx: 1.4,                        // プレイ終了演出の時間（秒）
+    },
+  },
+
+  upgrades: {
+    // 効果はすべて足し算（乗算の重なりによる暴走を避ける方針）
+    sbFire:    { layer:'smartball', currency:'smartBall', name:'打ち出し速度', baseCost:40,  growth:1.5, maxLevel:12, effects:{ sbFireRate: 0.5 } },
+    sbPipe:    { layer:'smartball', currency:'smartBall', name:'パイプ補強',   baseCost:100, growth:1.6, maxLevel:20, effects:{ sbPayoutMult: 0.1 } },
+    // SAO夜空系（実機構造への再マッピング）
+    pcHeso:    { layer:'pachinko',  currency:'smartBall', name:'HEART釘読み',    baseCost:120, growth:1.55, maxLevel:15, effects:{ pcHesoProb: 0.002 } },
+    pcRight:   { layer:'pachinko',  currency:'smartBall', name:'右釘読み',       baseCost:150, growth:1.6,  maxLevel:10, effects:{ pcRightProb: 0.001 } },
+    pcPayout:  { layer:'pachinko',  currency:'smartBall', name:'出玉強化',       baseCost:200, growth:1.7,  maxLevel:10, effects:{ pcHitPayout: 50 } },
+    pcContinue:{ layer:'pachinko',  currency:'smartBall', name:'RUSH継続強化',   baseCost:250, growth:1.8,  maxLevel:6,  effects:{ pcContinueProb: 0.05 } },
+    pcWill:    { layer:'pachinko',  currency:'smartBall', name:'決意の刃強化',   baseCost:300, growth:1.8,  maxLevel:4,  effects:{ pcWillProb: 0.05 } },
+    pcDrive:   { layer:'pachinko',  currency:'smartBall', name:'SWORD DRIVE強化', baseCost:350, growth:1.8, maxLevel:6,  effects:{ pcDriveProb: 0.05 } },
+    pcConvert: { layer:'pachinko',  currency:'smartBall', name:'変換強化',       baseCost:400, growth:1.8,  maxLevel:20, effects:{ pcConvertReduce: 10 } },
+    pbMult:    { layer:'pinball',   currency:'score',     name:'スコア倍率',     baseCost:1000, growth:1.5, maxLevel:50, effects:{ pbScoreMult: 0.05 } },
+    // オートフリッパー解放ノード（spec: hidden で後から追加する構造）
+    pbAutoFlip:{ layer:'pinball',   currency:'score',     hidden:true, name:'オートフリッパー解放', baseCost:1e7, growth:1, maxLevel:1, effects:{} },
+  },
+};
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ② RNG・サンプリング
+   ════════════════════════════════════════════════════════════════ */
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rng = makeRng((Date.now() ^ 0xA5F1C3) >>> 0);
+
+// ポアソン乱数（Knuth法。λが大きい時は正規近似）
+function poisson(lambda, r) {
+  r = r || rng;
+  if (lambda <= 0) return 0;
+  if (lambda > 30) {
+    const u1 = Math.max(r(), 1e-9), u2 = r();
+    const g = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return Math.max(0, Math.round(lambda + g * Math.sqrt(lambda)));
+  }
+  const L = Math.exp(-lambda);
+  let k = 0, p = 1;
+  do { k++; p *= r(); } while (p > L && k < 100);
+  return Math.min(k - 1, Math.ceil(lambda * 6 + 10));
+}
+// 確率的丸め: 3.4 → 3(60%) / 4(40%)
+function stochasticRound(x, r) {
+  r = r || rng;
+  const f = Math.floor(x);
+  return f + (r() < x - f ? 1 : 0);
+}
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function stochasticRange(lo, hi, r) { r = r || rng; return lo + Math.round(r() * (hi - lo)); } // [lo,hi]乱数（LT出玉範囲用）
+function fmt(n) { return Math.floor(n).toLocaleString('ja-JP'); }
+function rankById(id) {
+  for (const r of CONFIG.pachinko.ranks) if (r.id === id) return r;
+  return CONFIG.pachinko.ranks[0];
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ③ 状態管理（保存データ構造）
+   ════════════════════════════════════════════════════════════════ */
+function newSaveState() {
+  return {
+    v: CONFIG.meta.saveVersion,
+    ts: Date.now(),
+    resources: {
+      smartBall: CONFIG.meta.startup.smartBall, // スマボ玉（パチンコ投資用）
+      score: 0,          // 使用可能スコア（ピンボール強化の通貨）
+      totalScore: 0,     // 生涯スコア（統計）
+      multiball: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }, // 倍率玉＝ピンボール残機
+    },
+    pachinko: {
+      rotation: 0,       // 当選からの回転数（天井用・通常時のみ。ST中は凍結）＝ヘソ/電チュー 入賞回数（玉数ではない）
+      session: { mode: 'normal', st: 0, wins: 0 }, // e SAO夜空セッション: normal | sr | wou（st=ST残り回転、wins=セッション内大当り数）
+      queue: [],         // [{b:玉数, r:ランクid}] 出玉の FIFO キュー（虹LTのみ。ランク混在防止）
+      // ── task5: 実機の保留（最大4個）と FAIR START 機械式カウンタ（保存対象）──
+      reserves: [],      // [{via:'heso'|'plus'|'chucker', fg:bool}] FIFO 消化。満杯時の入賞は resOverflow へ
+      resOverflow: 0,    // 保留4個超過で無効になった入賞回数（UI 表示。実機の「玉が溢れる」相当）
+      fairCycle: 0,      // GO を通った玉の機械式カウンタ 0..4。5の倍数目だけ回転体ルート（巻戻さない）
+      totalRotations: 0, // 消化した回転数（保留消化単位。発射玉数ではない）
+      totalHits: 0,
+      idle: false,       // 玉切れで待機中か（UI表示用）
+    },
+    pinball: {
+      plays: 0,          // 消化した残機数
+      current: null,     // プレイ中データ（task3実装）
+    },
+    upgrades: {},        // { id: level }
+    stats: {
+      playTime: 0,
+      sbFired: 0,
+      sbProduced: 0,
+      mbGained: { bronze: 0, silver: 0, gold: 0, rainbow: 0 },
+      mbOverflow: { bronze: 0, silver: 0, gold: 0, rainbow: 0 },
+    },
+  };
+}
+let state = newSaveState();
+
+function deepMerge(base, extra) {
+  for (const k in base) {
+    if (extra[k] === undefined) continue;
+    if (typeof base[k] === 'object' && base[k] !== null && !Array.isArray(base[k]) &&
+        typeof extra[k] === 'object' && extra[k] !== null) {
+      deepMerge(base[k], extra[k]);
+    } else {
+      base[k] = extra[k];
+    }
+  }
+  return base;
+}
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(CONFIG.meta.saveKey);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object') return null;
+    if (d.v !== CONFIG.meta.saveVersion) {
+      // バージョン差は deepMerge で吸収（v2→v3: SAO夜空化で shape 変更なし。旧セーブの欠落キーは newSaveState のデフォルトで補完）
+      const fresh = newSaveState();
+      deepMerge(fresh, d);
+      fresh.v = CONFIG.meta.saveVersion;
+      return fresh;
+    }
+    return d;
+  } catch (e) { return null; }
+}
+let saveFlashTimer = 0;
+function save() {
+  state.ts = Date.now();
+  // ピンボールプレイ中データは非永続 → 保存時にストリップ（リロード=そのプレイのみ喪失。bank済みスコアは保持）
+  const cur = state.pinball ? state.pinball.current : null;
+  if (state.pinball) state.pinball.current = null;
+  try {
+    const json = JSON.stringify(state);
+    if (state.pinball) state.pinball.current = cur;
+    localStorage.setItem(CONFIG.meta.saveKey, json);
+  } catch (e) { if (state.pinball) state.pinball.current = cur; /* 容量等 */ }
+  if (document) {
+    const el = document.getElementById('saveFlash');
+    if (el) { el.style.opacity = 1; clearTimeout(saveFlashTimer); saveFlashTimer = setTimeout(function () { el.style.opacity = 0; }, 900); }
+  }
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ④ 強化（足し算効果の集計・購入）
+   ════════════════════════════════════════════════════════════════ */
+function upgLevel(id) { return state.upgrades[id] || 0; }
+function upgradeDelta(key) {
+  let d = 0;
+  for (const id in CONFIG.upgrades) {
+    const u = CONFIG.upgrades[id];
+    const e = u.effects && u.effects[key];
+    if (e) d += upgLevel(id) * e;
+  }
+  return d;
+}
+function upgCost(id) {
+  const u = CONFIG.upgrades[id];
+  return Math.round(u.baseCost * Math.pow(u.growth, upgLevel(id)));
+}
+function buyUpgrade(id) {
+  const u = CONFIG.upgrades[id];
+  if (!u || u.hidden) return false;
+  if (upgLevel(id) >= u.maxLevel) return false;
+  const cost = upgCost(id);
+  const wallet = u.currency === 'smartBall' ? state.resources.smartBall
+               : u.currency === 'score' ? state.resources.score : 0;
+  if (wallet < cost) return false;
+  if (u.currency === 'smartBall') state.resources.smartBall -= cost;
+  else if (u.currency === 'score') state.resources.score -= cost;
+  state.upgrades[id] = upgLevel(id) + 1;
+  save();
+  return true;
+}
+
+/* 導出経済値（各層の現在の性能） */
+function getSmartEcon() {
+  const S = CONFIG.smartball;
+  const fireRate = clamp(S.baseFireRate + upgradeDelta('sbFireRate'), 0, S.fireRateCap);
+  const payoutMult = clamp(S.basePayoutMult + upgradeDelta('sbPayoutMult'), 0, S.payoutMultCap);
+  const baseAvg = S.pipes.reduce(function (a, p) { return a + p.width * p.out; }, 0);
+  return { fireRate: fireRate, payoutMult: payoutMult, avgPayout: baseAvg * payoutMult, prodRate: fireRate * baseAvg * payoutMult };
+}
+function getPachEcon(foreground) {
+  const P = CONFIG.pachinko;
+  // [HEART入賞] フェア回転体(1/5→1/3) + Plus Start。pcHeso強化・fg釘読みは Plus 側に乗算（実機の機構に対応）
+  const plusEff = clamp(P.plus.prob + upgradeDelta('pcHesoProb') + (foreground ? P.foreground.startProbBonus : 0), 0, 1);
+  const hesoProb = clamp(P.fair.spinner * P.fair.hesoFromSpinner + (1 - P.fair.spinner) * plusEff, 0, P.hesoProbCap);
+  const hitProb = clamp(P.baseHitProb, 0, P.hitProbCap); // 1/33 = 8分テンポダイヤ（固定。実機1/199.9だと初当たり35〜50分になるため再キャリブ）
+  const battleWin = clamp(P.battleWin, 0, P.battleWinCap);
+  const rightProb = clamp(P.rush.rightProb + (foreground ? P.foreground.startProbBonus : 0) + upgradeDelta('pcRightProb'), 0, 1);
+  const srContinue = clamp(P.rush.continue + upgradeDelta('pcContinueProb'), 0, 0.98);
+  const wouContinue = clamp(P.wou.continue + upgradeDelta('pcContinueProb'), 0, 0.98);
+  const willFire = clamp(P.rush.willBlade.fire + upgradeDelta('pcWillProb'), 0, 1);
+  const willWin = clamp(P.rush.willBlade.win + upgradeDelta('pcWillProb'), 0, 1);
+  const swordDrive = clamp(P.wou.swordDrive + upgradeDelta('pcDriveProb'), 0, 1);
+  const payout300 = P.payout.lastFloor + upgradeDelta('pcHitPayout');
+  const payoutRush = P.payout.rush + upgradeDelta('pcHitPayout');
+  // perRotation = 「発射玉1発あたり」の大当り率（= 始動率 hesoProb × 大当り率 hitProb）。
+  //   注意: 本ゲームの「1回転」は ヘソ/電チュー 入賞1回（保留1個）で、発射玉1本ではない。
+  //   玉→回転の換算は launchRate(4.2玉/s) × hesoProb で決まり、回転の律速は保留消化(effectMs)。
+  const perRotation = hesoProb * hitProb; // 発射玉1発あたり大当り率（通常時・玉1回転あたりではない）
+  // ── 還元率（表示用）: 実機構造の期待値を閉形式で評価（初期 bg≈2.3 球/球・fg≈2.9）。
+  //    倍率玉の生産はセッション構造(直接付与)で決まり、スロット溢れ→スコア→pbMult幾何コストで
+  //    自己制限されるため、出玉の自動スケールは行わない（実機値 300/1500/LT を維持）。cap は表示の天井のみ。
+  const epi = (P.payout.epilogueRange[0] + P.payout.epilogueRange[1]) / 2 + upgradeDelta('pcHitPayout');
+  const lo = P.payout.swordDriveRange[0], hi = P.payout.swordDriveRange[1], mid = 3000;
+  const drive = (1 - P.wou.driveMin) * (mid + hi) / 2 + P.wou.driveMin * (lo + mid) / 2 + upgradeDelta('pcHitPayout');
+  // 閉形式セッション期待値（rollPachFire の分岐構造と一致）:
+  //   STセッション = 「ブロック」(最長 st 回転: 各回転 w=rightProb で当選、不落で st 減少、当選でブロック終了+st リセット)
+  //   当選後に確率 c で次のブロックへ継続、そうでない場合はセッション終了。
+  //   E[フェーズ回転数] = S / ((1-c) + c·d^st)  [S=(1-d^st)/w = ブロックあたり期待回転数, d=1-w] → E[勝利数] = ×w
+  const dR = 1 - rightProb;
+  const S53 = (1 - Math.pow(dR, P.rush.st)) / rightProb;
+  const S70 = (1 - Math.pow(dR, P.wou.st)) / rightProb;
+  // SR 当選後: 決意の刃 — 発生55%×(成功40%→WoU / 失敗65%→EPI終了)。残りのみが SR 継続ブロックへ
+  const pSrNext = (1 - willFire + willFire * (1 - willWin) * (1 - P.rush.willBlade.decide)) * srContinue;
+  const srWins = (S53 / ((1 - pSrNext) + pSrNext * Math.pow(dR, P.rush.st))) * rightProb;
+  const wouWins = (S70 / ((1 - wouContinue) + wouContinue * Math.pow(dR, P.wou.st))) * rightProb;
+  // SRフェーズが WoU に到達する確率 / SR 勝利あたりの EPI 付与確率（=決意の刃 EPI 決戦）
+  const pWouFromSr = (1 - Math.pow(dR, P.rush.st)) * willFire * willWin / (1 - (1 - Math.pow(dR, P.rush.st)) * pSrNext);
+  const pEpiSR = willFire * (1 - willWin) * P.rush.willBlade.decide;
+  const eWou = wouWins * (payoutRush + swordDrive * drive);
+  const eSr = srWins * (payoutRush + pEpiSR * epi) + pWouFromSr * eWou;
+  // 大当りの振り分け（実機）: EPILOGUE は終端付与(SRなし) / LAST FLOOR は battleWin 確率で SR 継続 / CODE:871 は終了
+  const hitExp = P.winSplit.epilogue * epi
+    + P.winSplit.lastFloor * (payout300 + battleWin * eSr)
+    + P.winSplit.code871 * payout300;
+  // 天井寄与: floor「回転」(=ヘソ/電チュー入賞回数)到達で大当り保証。1回転の外れ率 (1-hitProb) で評価
+  const pFloor = Math.pow(1 - hitProb, P.floor - 1) / P.floor;
+  const rr = (perRotation + pFloor) * hitExp;
+  return {
+    plusEff: plusEff, hesoProb: hesoProb, hitProb: hitProb, battleWin: battleWin,
+    rightProb: rightProb, srContinue: srContinue, wouContinue: wouContinue,
+    willFire: willFire, willWin: willWin, swordDrive: swordDrive,
+    payout300: payout300, payoutRush: payoutRush, perRotation: perRotation,
+    returnRate: Math.min(rr, P.returnRateCap), rawReturn: rr,
+  };
+}
+function getConvertNeed() {
+  const P = CONFIG.pachinko;
+  return Math.max(P.convertNeedMin, P.convertNeed - upgradeDelta('pcConvertReduce'));
+}
+function getPinballMult(totalReserve) {
+  const Pb = CONFIG.pinball;
+  const stock = clamp(totalReserve * Pb.stockBonusPer, 0, Pb.stockBonusCap);
+  return (1 + stock) * (1 + upgradeDelta('pbScoreMult'));
+}
+
+/* 倍率玉（スロット上限 + 超過はスコア換算） */
+function totalMultiball() {
+  const m = state.resources.multiball;
+  return m.bronze + m.silver + m.gold + m.rainbow;
+}
+function addMultiball(rankId) {
+  const m = state.resources.multiball;
+  const cap = CONFIG.pinball.slots[rankId] || 0;
+  if (m[rankId] < cap) {
+    m[rankId]++;
+    state.stats.mbGained[rankId]++;
+  } else {
+    const pts = Math.round(CONFIG.pinball.overflowPerMult * rankById(rankId).mult);
+    state.resources.score += pts;
+    state.resources.totalScore += pts;
+    state.stats.mbOverflow[rankId]++;
+  }
+}
+function queueTotal() {
+  let t = 0;
+  for (const e of state.pachinko.queue) t += e.b;
+  return t;
+}
+function grantPachinkoPayout(balls, rankId, viaQueue) {
+  const q = state.pachinko.queue;
+  if (viaQueue) {
+    // LT（EPILOGUE / SWORD DRIVE）= キューへ蓄積 → convertNeed ごとに虹へ変換（FIFO）
+    q.push({ b: balls, r: rankId });
+    while (queueTotal() >= getConvertNeed() && q.length > 0) {
+      const useRank = q[0].r; // 変換時のランクはキュー先頭（v1レガシーの混合キューに対応）
+      let take = getConvertNeed();
+      while (take > 0 && q.length > 0) {
+        const head = q[0];
+        if (head.b >= take) { head.b -= take; take = 0; if (head.b <= 0) q.shift(); }
+        else { take -= head.b; q.shift(); }
+      }
+      if (take === 0) addMultiball(useRank);
+    }
+  } else {
+    // 300/1500バッチ = 直接変換（出玉÷convertNeedで個数。max(1)保証=最強化 need200 でも 300玉=1個を維持）
+    const n = Math.max(1, Math.round(balls / getConvertNeed()));
+    for (let i = 0; i < n; i++) addMultiball(rankId);
+  }
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑤ バックグラウンド 1Hz 計算（フォアグラウンド非稼働層・オフラインで共用）
+      - 進行中の層(activeLayer)は物理演算側が担当 → ここではスキップ
+      - ピンボールはバックグラウンドで進行しない（spec）
+   ════════════════════════════════════════════════════════════════ */
+function tickSmartBall(ticks, r) {
+  r = r || rng;
+  const e = getSmartEcon();
+  let out = 0;
+  for (let i = 0; i < ticks; i++) {
+    const fires = poisson(e.fireRate, r);
+    state.stats.sbFired += fires;
+    for (let f = 0; f < fires; f++) {
+      // パイプ表から幅加重でサンプリング（台上の物理結果と統計的に一致）
+      let x = r(), acc = 0, pipe = null;
+      for (const p of CONFIG.smartball.pipes) { acc += p.width; if (x < acc) { pipe = p; break; } }
+      if (!pipe) pipe = CONFIG.smartball.pipes[0];
+      out += stochasticRound(pipe.out * e.payoutMult, r);
+    }
+  }
+  state.resources.smartBall += out;
+  state.stats.sbProduced += out;
+}
+/* ── task5: 発射(玉)と回転(保留)の分離 ──
+   オフライン/他タブbg も実機と同じ単位で計算する:
+     ① 毎秒 launchRate 玉を発射（投資。ここから回転は増えない）
+     ② 玉が始動口に入る確率で始動 → 保留1個（最大 resMax。満杯なら resOverflow）
+        左打ち = ヘソ+プラス始動率 getPachEcon().hesoProb（物理実測 6.7%+plus と対応）
+        右打ち = 電チュー入賞率 P.chuckerProb（実機は右打ちコボシゼロ ≈1）
+     ③ 保留消化は 09 の runRotation/tickReserves を共用（消化時間=演出時間 effectMs が律速）
+   → 放置時の回転数は毎秒1回転にはならず、保留消化（≤ 1000/effectMs 回転/秒）と始動率で決まる。*/
+function launchPachEcon(foreground, r) {
+  const P = CONFIG.pachinko;
+  if (!P.enabled) return null;
+  if (!P.infiniteBalls && state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ → 待機
+  const right = isRightSession();
+  if (right && (state.pachinko.reserves || []).length >= P.resMax) return { fired: false, started: false }; // 電チュー満杯 → 打ち出し停止（玉節約）
+  state.pachinko.idle = false;
+  if (!P.infiniteBalls) state.resources.smartBall -= 1;    // スマボ玉 → パチンコ（投資）。産出側の数値は変更しない
+  const e = getPachEcon(foreground);
+  const startProb = right ? P.chuckerProb : e.hesoProb;
+  const via = right ? 'chucker' : 'heso';
+  const started = r() < startProb;
+  if (started) pushReserve(via, foreground, null, null);
+  return { fired: true, started: started, via: started ? via : null };
+}
+// 保留1個分の経済確定（＝1回転）。fg 物理と同一の runRotation を呼ぶだけの互換ラッパ。
+function rollPachRotation(foreground, via, r) {
+  if (!CONFIG.pachinko.enabled) return null;
+  return runRotation({ via: via || 'heso', fg: !!foreground });
+}
+// 互換（__game / 旧テスト）: 1玉発射 → 始動すれば即消化して結果を返す。
+function rollPachFire(foreground, r) {
+  r = r || rng;
+  const lk = launchPachEcon(foreground, r);
+  if (!lk) return null;
+  const R = state.pachinko.reserves;
+  if (!lk.started || !R || !R.length) return { fired: true, started: false, win: false, route: 'free', payoutBalls: 0 };
+  const en = R.shift();
+  pc.resTimer += runRotation(en);
+  return { fired: true, started: true, via: en.via, win: state.pachinko.totalHits >= 0, route: en.via };
+}
+function tickPachinko(ticks, r, foreground) {
+  r = r || rng;
+  if (!CONFIG.pachinko.enabled) return;
+  for (let i = 0; i < ticks; i++) {
+    const fires = poisson(CONFIG.pachinko.launchRate, r);
+    for (let f = 0; f < fires; f++) launchPachEcon(foreground, r); // 玉の投資（回転は増えない）
+    tickReserves(1);                                              // 保留消化（演出時間が律速）
+  }
+}
+function tickBackground(ticks, activeLayer, foregroundLayer, r) {
+  for (let i = 0; i < ticks; i++) {
+    if (activeLayer !== 'smartball') tickSmartBall(1, r);
+    if (activeLayer !== 'pachinko') { // パチンコ fg(60fps)が前景の時だけ bg は待機（二重発射回避）
+      if (activeLayer === null) tickPachinko(1, r, false);   // オフライン8h = 旧 rollPachFire 確率近似（高速パス）
+      else tickPachinkoPhys(1, r);                           // 他タブアクティブ = 新実物理 1Hz
+    }
+    // ピンボールはバックグラウンドで進行しない（spec）
+  }
+}
+// オフライン進行（読み込み時・上限8h）。同一関数を共用料
+function runOfflineProgress() {
+  const away = (Date.now() - state.ts) / 1000;
+  if (away < 5) return null;
+  const ticks = Math.min(Math.floor(away), CONFIG.meta.offlineCapSec);
+  const before = {
+    sb: state.resources.smartBall,
+    mb: Object.assign({}, state.resources.multiball),
+    score: state.resources.score,
+    rot: state.pachinko.totalRotations,
+    hits: state.pachinko.totalHits,
+  };
+  const offRng = makeRng((Date.now() ^ 0x5EED) >>> 0);
+  tickBackground(ticks, null, null, offRng);
+  return {
+    ticks: ticks,
+    sb: state.resources.smartBall - before.sb,
+    mb: {
+      bronze: state.resources.multiball.bronze - before.mb.bronze,
+      silver: state.resources.multiball.silver - before.mb.silver,
+      gold: state.resources.multiball.gold - before.mb.gold,
+      rainbow: state.resources.multiball.rainbow - before.mb.rainbow,
+    },
+    score: state.resources.score - before.score,
+    rot: state.pachinko.totalRotations - before.rot,
+    hits: state.pachinko.totalHits - before.hits,
+  };
+}
+
+/* ── ピンボール用フック（task3: 実体は ⑥-c セクション。薄い委譲を残す） ──
+   入力を引数で受ける設計にすることで、将来的なオートフリッパー
+   (CONFIG.pinball.autoFlipper) の差し替え可能にする。 */
+function updatePinball(dt, input) {
+  pinballStep(dt, input);
+}
+function consumeMultiballInBackground() {
+  // TODO: バックグラウンド残機消化用の空実装（spec: ピンボールはbgで進行しない）
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑥ スマートボール層（最小プロトタイプ・自作物理）
+   ════════════════════════════════════════════════════════════════ */
+// 共有物理定数（PHYS getter = CONFIG.physics へライブ参照 → コンソールで CONFIG 変更すると即反映）
+const PHYS = {
+  get boardW() { return CONFIG.physics.boardW; },
+  get boardH() { return CONFIG.physics.boardH; },
+  get ballR() { return CONFIG.physics.ballR; },
+  get pegR() { return CONFIG.physics.pegR; },
+  get gravity() { return CONFIG.physics.gravity; },
+  get pegRest() { return CONFIG.physics.pegRest; },
+  get wallRest() { return CONFIG.physics.wallRest; },
+  get airDrag() { return CONFIG.physics.airDrag; },
+  get pegJitter() { return CONFIG.physics.pegJitter; },
+  get dragRefFps() { return CONFIG.physics.dragRefFps; },
+  get subStep() { return CONFIG.physics.subStep; },
+  get maxSubSteps() { return CONFIG.physics.maxSubSteps; },
+  get stall() { return CONFIG.physics.stall; },
+  get spawn() { return CONFIG.physics.spawn; },
+};
+
+let canvas, ctx, viewScale = 1;
+const SG = CONFIG.smartball.geo;
+const PEGS = [];
+function buildPegs() {
+  const g = SG.pegs;
+  PEGS.length = 0;
+  for (let i = 0; i < g.rows.length; i++) {
+    const off = (i % 2) * g.offset;
+    for (let j = 0; j < g.cols; j++) {
+      const x = g.x0 + j * g.spacing + off;
+      if (x > g.margin && x < PHYS.boardW - g.margin) PEGS.push({ x: x, y: g.rows[i] });
+    }
+  }
+}
+// パイプ帯の境界（x座標）とゾーン表
+let PIPE_TOP = SG.pipeTop;
+let pipeZones = [], pipeBounds = [];
+function buildPipes() {
+  pipeZones.length = 0; pipeBounds.length = 0;
+  let x = 0;
+  for (const p of CONFIG.smartball.pipes) {
+    const w = p.width * PHYS.boardW;
+    pipeZones.push({ x0: x, x1: x + w, pipe: p });
+    if (pipeZones.length > 1) pipeBounds.push(x);
+    x += w;
+  }
+}
+function zoneForX(x) {
+  for (const z of pipeZones) if (x >= z.x0 && x < z.x1) return z.pipe;
+  return null;
+}
+
+const sb = {
+  balls: [], pops: [], fireAccum: 0, lastManual: -1,
+};
+
+function spawnBall() {
+  // パイプ表をサンプリングして目標を決め、その方向へ発射（視覚が統計と一致）
+  let x = rng(), acc = 0, target = PHYS.boardW - PHYS.spawn.clampX;
+  for (const p of CONFIG.smartball.pipes) {
+    acc += p.width;
+    if (x < acc) { const z = pipeZones[CONFIG.smartball.pipes.indexOf(p)]; target = z.x0 + (z.x1 - z.x0) * (0.3 + 0.4 * rng()); break; }
+  }
+  const sx = PHYS.boardW / 2 + (rng() * 2 - 1) * PHYS.spawn.jitter;
+  sb.balls.push({ x: sx, y: PHYS.spawn.y, px: sx, py: PHYS.spawn.y, vx: (target - sx) / PHYS.spawn.aimTime, vy: PHYS.spawn.vy, life: 0, slow: 0 });
+  state.stats.sbFired++;
+}
+function smartballFire(manual) {
+  if (sb.balls.length >= CONFIG.smartball.maxBalls) return;
+  if (manual) {
+    if (gameTime - sb.lastManual < SG.manualCooldown) return;
+    sb.lastManual = gameTime;
+  }
+  spawnBall();
+}
+function resolveBall(b) {
+  const pipe = zoneForX(b.x);
+  const M = getSmartEcon().payoutMult;
+  const out = pipe ? stochasticRound(pipe.out * M) : 0;
+  if (out > 0) {
+    state.resources.smartBall += out;
+    state.stats.sbProduced += out;
+    sb.pops.push({ x: clamp(b.x, SG.pop.clamp, PHYS.boardW - SG.pop.clamp), y: SG.pop.y, t: 0, text: '+' + out + ' 玉' });
+  }
+  const i = sb.balls.indexOf(b);
+  if (i >= 0) sb.balls.splice(i, 1);
+}
+function stepBall(b, h) {
+  b.px = b.x; b.py = b.y;
+  b.vy += PHYS.gravity * h;
+  const drag = Math.pow(PHYS.airDrag, h * PHYS.dragRefFps);
+  b.vx *= drag; b.vy *= drag;
+  b.x += b.vx * h; b.y += b.vy * h;
+  // 外壁
+  if (b.x < PHYS.ballR) { b.x = PHYS.ballR; b.vx = Math.abs(b.vx) * PHYS.wallRest; }
+  if (b.x > PHYS.boardW - PHYS.ballR) { b.x = PHYS.boardW - PHYS.ballR; b.vx = -Math.abs(b.vx) * PHYS.wallRest; }
+  if (b.y < PHYS.ballR) { b.y = PHYS.ballR; b.vy = Math.abs(b.vy) * SG.topRest; }
+  // 釘
+  for (const p of PEGS) {
+    const dx = b.x - p.x, dy = b.y - p.y;
+    const rr = PHYS.ballR + PHYS.pegR, d2 = dx * dx + dy * dy;
+    if (d2 < rr * rr && d2 > 0.0001) {
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      b.x = p.x + nx * rr; b.y = p.y + ny * rr;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) {
+        b.vx -= (1 + PHYS.pegRest) * vn * nx;
+        b.vy -= (1 + PHYS.pegRest) * vn * ny;
+        b.vx += (rng() * 2 - 1) * PHYS.pegJitter;
+      }
+    }
+  }
+  // パイプ帯の仕切り（境界跨ぎを禁止）
+  if (b.y > PIPE_TOP) {
+    for (const bx of pipeBounds) {
+      if ((b.px < bx && b.x >= bx) || (b.px > bx && b.x <= bx)) {
+        b.x = b.px < bx ? bx - PHYS.ballR : bx + PHYS.ballR;
+        b.vx = 0;
+      }
+    }
+  }
+  // 滞留対策
+  const speed = Math.hypot(b.vx, b.vy);
+  if (b.y > PHYS.stall.yBelow && speed < PHYS.stall.speedBelow) b.slow += h; else b.slow = 0;
+  if (b.slow > PHYS.stall.after) { b.vx += (rng() < 0.5 ? -1 : 1) * PHYS.stall.kickVx; b.vy -= PHYS.stall.kickVy; b.slow = 0; }
+  b.life += h;
+}
+var smartballUpdate = function (dt) {
+  const e = getSmartEcon();
+  sb.fireAccum += e.fireRate * dt;
+  while (sb.fireAccum >= 1) { sb.fireAccum -= 1; if (sb.balls.length < CONFIG.smartball.maxBalls) spawnBall(); else break; }
+  const steps = Math.min(PHYS.maxSubSteps, Math.max(1, Math.ceil(dt / PHYS.subStep)));
+  const h = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    for (let i = sb.balls.length - 1; i >= 0; i--) {
+      const b = sb.balls[i];
+      stepBall(b, h);
+      if (b.y - PHYS.ballR > SG.resolveY || b.life > SG.maxLife) resolveBall(b);
+    }
+  }
+  for (let i = sb.pops.length - 1; i >= 0; i--) {
+    sb.pops[i].t += dt;
+    if (sb.pops[i].t > SG.pop.life) sb.pops.splice(i, 1);
+  }
+};
+var smartballRender = function () {
+  const c = ctx;
+  c.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+  // 台
+  c.fillStyle = '#10142a';
+  c.fillRect(0, 0, PHYS.boardW, PHYS.boardH);
+  c.fillStyle = '#171d38';
+  c.fillRect(10, 8, PHYS.boardW - 20, 8);
+  // パイプ帯
+  for (const z of pipeZones) {
+    c.fillStyle = z.pipe.color;
+    c.fillRect(z.x0 + 1, PIPE_TOP, z.x1 - z.x0 - 2, PHYS.boardH - PIPE_TOP - 8);
+    if (z.pipe.label) {
+      c.fillStyle = 'rgba(238,241,251,.75)';
+      c.font = 'bold 15px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(z.pipe.label, (z.x0 + z.x1) / 2, PIPE_TOP + 34);
+    }
+  }
+  for (const bx of pipeBounds) {
+    c.strokeStyle = '#39415f';
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(bx, PIPE_TOP); c.lineTo(bx, PHYS.boardH); c.stroke();
+  }
+  // 釘
+  for (const p of PEGS) {
+    c.fillStyle = '#4a5578';
+    c.beginPath(); c.arc(p.x, p.y, PHYS.pegR, 0, 7); c.fill();
+    c.fillStyle = '#67739e';
+    c.beginPath(); c.arc(p.x - 2, p.y - 2, PHYS.pegR * 0.45, 0, 7); c.fill();
+  }
+  // 発射口
+  c.fillStyle = '#2a3358';
+  c.fillRect(PHYS.boardW / 2 - 26, 4, 52, 14);
+  // 玉
+  for (const b of sb.balls) {
+    const g = c.createRadialGradient(b.x - 3, b.y - 3, 1, b.x, b.y, PHYS.ballR);
+    g.addColorStop(0, '#ffe9a8');
+    g.addColorStop(1, '#e8a934');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(b.x, b.y, PHYS.ballR, 0, 7); c.fill();
+  }
+  // 払い出しポップ
+  for (const p of sb.pops) {
+    c.globalAlpha = Math.max(0, 1 - p.t / SG.pop.life);
+    c.fillStyle = '#ffd166';
+    c.font = 'bold 14px sans-serif';
+    c.textAlign = 'center';
+    c.fillText(p.text, p.x, p.y - p.t * SG.pop.rise);
+    c.globalAlpha = 1;
+  }
+};
+
+/* ════════════════════════════════════════════════════════════════
+   SAO夜空 板(SAO_BOARD_V2) + 実物理エンジン(PachinkoPhysics)
+   単一HTML・依存ゼロ要件のため、板 JSON と物理エンジンをインライン展開。
+   view(見た目) と physics(当たり判定) は板 JSON の各 part で分離管理。
+   ════════════════════════════════════════════════════════════════ */
+
+</script>
+<script>
+// board data — 実機「e SAO アリシゼーション 夜空」再現 (task6: カプセル枠 + 左レーン発射)
+// 枠形状（task6-A）: 盤端から fw=8 の中心線に枠。四隅は半径 R=30 の弧、直線壁は弧の接線まで。
+//   弧: kTL(38,38 a270-360) kTR(322,38 a0-90) kBR(322,602 a90-180) kBL(38,602 a180-270)  ※角度はエンジン表記(0=上,時計)
+//   壁: w1 左 x=8 y38..602 / w2 右 x=352 同 / w3 天井 y=8 x38..322 / w4 底 y=632 x38..322
+//   論理サイズ 360x640 は不変更。遊び領域だけが内側に丸く落ちる（枠は 0..8 と 352..360 等の環）。
+//
+// 玉筋（task6-B: 5本の道）
+//   [1 発射レーン] launcher(26,596) → wk(x=10)/wj(x=35) の幅20の一直線レールを y618→248 まで上る
+//                  上がり損ないは dq(26,606) で還流（レーン底は kBL の弧で閉じる）
+//   [2 射出口]     レール上端 → wg(x=28,rot -40 の跳ね上げ板)で右/upへ弾き、wh(天井 y=200) と
+//                  wq(床 y=250,rot +6) の間の天井リターン帯を右へ走り、c6(120,252 R20 a270-360) で
+//                  盤上へ落とす。render 側に「EXIT→」の目印を描く（09-pachinko.js）
+//   [3 左打ちの道] 落下 → go(88,246 GOスルー/通過型) → fair(136,268 FAIR START) →
+//                  5玉目だけ rotor(180,300 R44) 捕捉 → 1/3 で mc HEARTヘソ(180,378 / wa,wb が案内)
+//                  残り4玉は plus(290,300) または釘盤を経由して [5 戻り道]
+//   [4 右打ちの道] レールを上がった玉が盤面右寄りに落ち rgL(42,548 rot-18)/rgR(78,548 rot+18) の
+//                  導き壁で ch 電チュー(60,576) へ落とす。左打ち中は closedLeft で閉 → 口で跳ね返る
+//   [5 戻り道]     入賞しなかった玉は w4 と kBL/kBR の弧に沿って落ち、do(110,614) / dn(252,614) で出る
+// このファイルが真実のソース。data/board.json は tools/sync-board.ps1 で同一内容に生成する。
+
+const SAO_BOARD_V2 = {
+  "version": 1,
+  "tool": "sao-v2-builder/2",
+  "active": "pachinko",
+  "boards": {
+    "pachinko": {
+      "name": "sao-yozora-v5-capsule",
+      "w": 360,
+      "h": 640,
+      "parts": [
+        {"id": "rgL", "kind": "wall", "x": 44, "y": 530, "w": 4, "h": 28, "rot": -18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 28, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "rgR", "kind": "wall", "x": 76, "y": 530, "w": 4, "h": 28, "rot": 18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 28, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "kTL", "kind": "curve", "x": 46, "y": 46, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 270, "a1": 360, "restitution": 0.35, "active": true}},
+        {"id": "kTR", "kind": "curve", "x": 314, "y": 46, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 0, "a1": 90, "restitution": 0.35, "active": true}},
+        {"id": "kBR", "kind": "curve", "x": 314, "y": 594, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 90, "a1": 180, "restitution": 0.35, "active": true}},
+        {"id": "kBL", "kind": "curve", "x": 46, "y": 594, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 180, "a1": 270, "restitution": 0.35, "active": true}},
+        {"id": "w1", "kind": "wall", "x": 8, "y": 320, "w": 8, "h": 624, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 624, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "w2", "kind": "wall", "x": 352, "y": 320, "w": 8, "h": 624, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 624, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "w3", "kind": "wall", "x": 180, "y": 8, "w": 344, "h": 8, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 344, "h": 8, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "w4", "kind": "wall", "x": 180, "y": 632, "w": 344, "h": 8, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 344, "h": 8, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "wj", "kind": "wall", "x": 35, "y": 433, "w": 5, "h": 338, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 5, "h": 338, "restitution": 0.15, "sensor": false, "active": true}},
+        {"id": "wk", "kind": "wall", "x": 10, "y": 402, "w": 5, "h": 400, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 5, "h": 400, "restitution": 0.15, "sensor": false, "active": true}},
+        {"id": "wh", "kind": "wall", "x": 67.0, "y": 200, "w": 114, "h": 6, "rot": 0, "visual": {"fill": "#5a6c8a", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Ceiling"}, "physics": {"shape": "rect", "w": 114, "h": 6, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "wg", "kind": "wall", "x": 28.0, "y": 222, "w": 46, "h": 5, "rot": -40, "visual": {"fill": "#6f86ad", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 46, "h": 5, "restitution": 0.5, "sensor": false, "active": true}},
+        {"id": "wq", "kind": "wall", "x": 78.0, "y": 250, "w": 80, "h": 6, "rot": 6, "visual": {"fill": "#5a6c8a", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 80, "h": 6, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "c6", "kind": "curve", "x": 120.0, "y": 252, "w": 40, "h": 40, "rot": 0, "visual": {"fill": "none", "stroke": "#7fd4ff", "lineWidth": 5, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 20, "thickness": 5, "a0": 270.0, "a1": 360.0, "restitution": 0.35, "active": true}},
+        {"id": "go", "kind": "mouth", "x": 88.0, "y": 246, "w": 66, "h": 48, "rot": 0, "visual": {"fill": "rgba(127,212,255,0.22)", "stroke": "#7fd4ff", "lineWidth": 2, "opacity": 1, "label": "GO"}, "physics": {"shape": "rect", "w": 66, "h": 48, "startTag": "go", "passthrough": true, "sensor": true, "active": true}},
+        {"id": "fair", "kind": "mouth", "x": 136.0, "y": 268, "w": 46, "h": 16, "rot": 0, "visual": {"fill": "rgba(255,209,102,0.30)", "stroke": "#ffd166", "lineWidth": 1, "opacity": 1, "label": "FAIR"}, "physics": {"shape": "rect", "w": 46, "h": 16, "startTag": "fair", "passthrough": true, "sensor": true, "active": true}},
+        {"id": "rotor", "kind": "rotor", "x": 180.0, "y": 300, "w": 88, "h": 88, "rot": 0, "visual": {"fill": "rgba(255,180,60,0.30)", "stroke": "#ffb43c", "lineWidth": 2, "opacity": 1, "label": "ROTOR"}, "physics": {"shape": "ellipse", "rx": 44, "ry": 44, "holes": 8, "orange": [0, 3, 5], "holeR": 8, "holeDist": 0.85, "slotW": 20, "slotTop": 40, "pOrange": 0.3333333333333333, "omega": 9, "fric": 0.35, "restitution": 0.3, "active": true}},
+        {"id": "mc", "kind": "mouth", "x": 180.0, "y": 378, "w": 24, "h": 22, "rot": 0, "visual": {"fill": "rgba(80,220,120,0.45)", "stroke": "#3fae66", "lineWidth": 1, "opacity": 1, "label": "HEART"}, "physics": {"shape": "rect", "w": 24, "h": 22, "startTag": "heso", "sensor": true, "active": true}},
+        {"id": "wa", "kind": "wall", "x": 208.0, "y": 360, "w": 4, "h": 34, "rot": 10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "wb", "kind": "wall", "x": 152.0, "y": 360, "w": 4, "h": 34, "rot": -10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "plus", "kind": "plus", "x": 290.0, "y": 300, "w": 20, "h": 12, "rot": 0, "visual": {"fill": "rgba(150,120,255,0.4)", "stroke": "#8a6cff", "lineWidth": 1, "opacity": 1, "label": "PLUS"}, "physics": {"shape": "rect", "w": 20, "h": 12, "sensor": true, "active": true}},
+        {"id": "ch", "kind": "mouth", "x": 60.0, "y": 576, "w": 26, "h": 22, "rot": 0, "visual": {"fill": "rgba(76,201,240,0.45)", "stroke": "#4cc9f0", "lineWidth": 1, "opacity": 1, "label": "電チュー"}, "physics": {"shape": "rect", "w": 26, "h": 22, "startTag": "chucker", "sensor": true, "active": true, "closedLeft": true}},
+        {"id": "dn", "kind": "hole", "x": 252, "y": 614, "w": 136, "h": 28, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 136, "h": 28, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "do", "kind": "hole", "x": 98, "y": 614, "w": 110, "h": 28, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 110, "h": 28, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "dq", "kind": "hole", "x": 26, "y": 606, "w": 18, "h": 16, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.7)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 18, "h": 16, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "launcher", "kind": "flipper", "x": 26, "y": 596, "w": 18, "h": 4, "rot": 0, "visual": {"fill": "rgba(255,143,90,0.7)", "stroke": "#a34d24", "lineWidth": 1, "opacity": 1, "label": "LAUNCH"}, "physics": {"shape": "rect", "length": 18, "height": 4, "pivot": 0.5, "baseAngle": 0, "maxAngle": 60, "dir": -1, "state": 0, "restitution": 0.5, "oneway": null, "maxRate": 14, "active": true}},
+        {"id": "p1", "kind": "peg", "x": 114.0, "y": 282, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p2", "kind": "peg", "x": 110.0, "y": 318, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p3", "kind": "peg", "x": 116.0, "y": 352, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p4", "kind": "peg", "x": 90.0, "y": 300, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p5", "kind": "peg", "x": 68.0, "y": 276, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p6", "kind": "peg", "x": 64.0, "y": 322, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p7", "kind": "peg", "x": 88.0, "y": 342, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p8", "kind": "peg", "x": 70.0, "y": 366, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p9", "kind": "peg", "x": 222.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p10", "kind": "peg", "x": 138.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p13", "kind": "peg", "x": 262.0, "y": 272, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p14", "kind": "peg", "x": 312.0, "y": 268, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p15", "kind": "peg", "x": 286.0, "y": 256, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p41", "kind": "peg", "x": 290.0, "y": 280, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p42", "kind": "peg", "x": 334.0, "y": 240, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p43", "kind": "peg", "x": 238.0, "y": 250, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p16", "kind": "peg", "x": 248.0, "y": 318, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p17", "kind": "peg", "x": 300.0, "y": 344, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p18", "kind": "peg", "x": 256.0, "y": 360, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p19", "kind": "peg", "x": 240.0, "y": 430, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p20", "kind": "peg", "x": 120.0, "y": 430, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p21", "kind": "peg", "x": 280.0, "y": 450, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p22", "kind": "peg", "x": 80.0, "y": 450, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p23", "kind": "peg", "x": 200.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p24", "kind": "peg", "x": 160.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p25", "kind": "peg", "x": 310.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p26", "kind": "peg", "x": 58.0, "y": 400, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p27", "kind": "peg", "x": 250.0, "y": 490, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p28", "kind": "peg", "x": 210.0, "y": 512, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p29", "kind": "peg", "x": 150.0, "y": 512, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p30", "kind": "peg", "x": 108.0, "y": 490, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p31", "kind": "peg", "x": 290.0, "y": 520, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p32", "kind": "peg", "x": 72.0, "y": 520, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p33", "kind": "peg", "x": 230.0, "y": 556, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p34", "kind": "peg", "x": 178.0, "y": 572, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p35", "kind": "peg", "x": 128.0, "y": 556, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p36", "kind": "peg", "x": 268.0, "y": 560, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p37", "kind": "peg", "x": 44.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p38", "kind": "peg", "x": 46.0, "y": 552, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p39", "kind": "peg", "x": 330.0, "y": 470, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p40", "kind": "peg", "x": 326.0, "y": 560, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}}
+      ]
+    }
+  }
+};
+
+</script>
+<script>
+'use strict';
+// ============================================================
+// pach-phys.js — pure 2D pachinko physics (board-v1 driven)
+// Units: mm. No DOM. Deterministic given rng seed.
+// board-v1 part kinds handled:
+//   peg (solid circle), wall (solid OBB), curve/arc (annulus band),
+//   flipper (kinematic OBB, MC/game controlled), rotor (ellipse + rotating holes),
+//   plus / mouth (one-way sensor, from above), hole (open sensor = drain),
+//   label (ignored). physics.active===false => skipped.
+// v2 (verified): flipper hinge fixed at rest pose; sensor entry tracking via b._inS;
+//   rotor commit on rim contact over hole + "passed" free-fall after slot exit.
+// v5.2: OBB CCD extended to the ballR-inflated BAND region (0 < d2 < ballR^2):
+//   a full tunnel through a THIN wall leaves the endpoint on the far side inside
+//   the inflated band; the plain nearest-point push there teleported the ball
+//   across the wall with no velocity change (seed 6748 phantom IN family).
+//   Fix: slab-crossing test (prev->cur vs box volume) resolves to the entry side.
+// ============================================================
+(function (global) {
+'use strict';
+const PHYS_D2R = Math.PI / 180;
+const PHYS_TAU = Math.PI * 2;
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function PachinkoPhysics(board, opts) {
+  opts = opts || {};
+  this.rng = opts.rng || mulberry32(opts.seed != null ? opts.seed : 1);
+  this.g = opts.g != null ? opts.g : 9500;          // mm/s^2 (board tilt ~8deg)
+  this.ballR = opts.ballR != null ? opts.ballR : 7; // ball d14
+  this.dragC = opts.dragC != null ? opts.dragC : 0.12; // linear air drag 1/s
+  this.balls = [];
+  this.events = [];
+  this.t = 0;
+  this.bw = board.w; this.bh = board.h;
+  this.parts = [];
+  this.partBB = [];  // bboxes for culling [x0,y0,x1,y1] incl ballR margin
+  this.rotors = [];
+  this.flippers = [];
+  this.sensors = [];
+  this.parseParts(board.parts || []);
+  // FAIR START gate flap controller (opts.flip: {p, trigY, trigW, x, resetY, flipTag})
+  this.flipCtrl = opts.flip || null;
+  this.launchX = opts.launchX != null ? opts.launchX : board.w / 2;
+  this.launchY = opts.launchY != null ? opts.launchY : board.h - 10;
+  this.launchV = opts.launchV != null ? opts.launchV : 3400;
+  this.launchVJit = opts.launchVJit != null ? opts.launchVJit : 170;
+  this.launchXJit = opts.launchXJit != null ? opts.launchXJit : 3;
+  this.rightX = opts.rightX != null ? opts.rightX : 338;
+  this.rightV = opts.rightV != null ? opts.rightV : 3000;
+  this.stallSpeed = opts.stallSpeed != null ? opts.stallSpeed : 45;
+  this.stallTime = opts.stallTime != null ? opts.stallTime : 1.6;
+  this.maxLife = opts.maxLife != null ? opts.maxLife : 25;
+  this.stallKick = Array.isArray(opts.stallKick) ? opts.stallKick : [260, 520]; // v5 fix (b): [k0, k1]
+}
+
+PachinkoPhysics.prototype.parseParts = function (list) {
+  for (const p of list) {
+    if (p.physics && p.physics.active === false) continue;
+    const A = p.physics || {};
+    let part = null;
+    if (p.kind === 'peg' || (p.kind === 'bumper' && A.shape !== 'rect')) {
+      const r = A.radius != null ? A.radius : (p.w / 2);
+      part = { kind: 'circle', x: p.x, y: p.y, r: r,
+        rest: A.restitution != null ? A.restitution : (p.kind === 'bumper' ? 1.2 : 0.3),
+        jitter: A.jitter != null ? A.jitter : 6, tag: p.id };
+      this.parts.push(part);
+      this.partBB.push([p.x - r - this.ballR - 2, p.y - r - this.ballR - 2, p.x + r + this.ballR + 2, p.y + r + this.ballR + 2]);
+    } else if (p.kind === 'wall') {
+      const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
+      const rot = (p.rot || 0) * PHYS_D2R;
+      part = { kind: 'obb', x: p.x, y: p.y, w: w, h: h, rot: rot,
+        rest: A.restitution != null ? A.restitution : 0.35, tag: p.id,
+        oneway: A.oneway === 'top' ? 'top' : null };
+      if (Math.abs(rot) < 1e-9) {
+        this.parts.push(part);
+        this.partBB.push([p.x - w / 2 - this.ballR - 2, p.y - h / 2 - this.ballR - 2, p.x + w / 2 + this.ballR + 2, p.y + h / 2 + this.ballR + 2]);
+      } else {
+        this.parts.push(part);
+        const e = Math.max(w, h) / 2 + this.ballR + 2;
+        this.partBB.push([p.x - e, p.y - e, p.x + e, p.y + e]);
+      }
+    } else if (p.kind === 'curve' || A.shape === 'arc') {
+      const R = A.radius != null ? A.radius : Math.min(p.w, p.h) / 2;
+      part = { kind: 'annulus', x: p.x, y: p.y,
+        R: R, t: A.thickness != null ? A.thickness : 5,
+        a0: (A.a0 != null ? A.a0 : 0) * PHYS_D2R, a1: (A.a1 != null ? A.a1 : 360) * PHYS_D2R,
+        rot: (p.rot || 0) * PHYS_D2R, rest: A.restitution != null ? A.restitution : 0.35, tag: p.id };
+      this.parts.push(part);
+      this.partBB.push([p.x - R - part.t - this.ballR - 2, p.y - R - part.t - this.ballR - 2, p.x + R + part.t + this.ballR + 2, p.y + R + part.t + this.ballR + 2]);
+    } else if (p.kind === 'flipper') {
+      const len = A.length != null ? A.length : p.w;
+      const wid = A.height != null ? A.height : p.h;
+      const maxRate = A.maxRate != null ? A.maxRate : 14; // rad/s (fast flapper: opts flip.maxRate or physics.maxRate)
+      const base = ((A.baseAngle != null ? A.baseAngle : 0)) * PHYS_D2R;
+      const maxA = ((A.maxAngle != null ? A.maxAngle : 0)) * PHYS_D2R;
+      const pivot = A.pivot != null ? A.pivot : 0.5;
+      const f = { kind: 'flipper', x: p.x, y: p.y, len: len, wid: wid,
+        pivot: pivot, base: base, maxA: maxA,
+        dir: A.dir != null ? A.dir : 1,
+        ang: base, angV: 0, state: 0, maxRate: maxRate,
+        oneway: A.oneway === 'bottom' ? 'bottom' : null,
+        target: base,
+        rest: A.restitution != null ? A.restitution : 0.5, tag: p.id };
+      f.state = A.state != null ? A.state : 0;
+      f.target = f.base + f.state * f.dir * f.maxA;
+      f.ang = f.target; // start at rest pose (no initial swing)
+      // hinge is a FIXED point: rest center + pivot offset rotated by base angle
+      f.hx = f.x + (f.pivot - 0.5) * f.len * Math.cos(f.base);
+      f.hy = f.y + (f.pivot - 0.5) * f.len * Math.sin(f.base);
+      this.parts.push(f); this.flippers.push(f);
+      const e = len / 2 + this.ballR + 4;
+      this.partBB.push([f.hx - e, f.hy - e, f.hx + e, f.hy + e]);
+    } else if (p.kind === 'rotor') {
+      const r = { kind: 'rotor', x: p.x, y: p.y,
+        rx: A.rx != null ? A.rx : 24, ry: A.ry != null ? A.ry : 16,
+        rot: (p.rot || 0) * PHYS_D2R, omega: A.omega != null ? A.omega : 9,
+        holes: (A.holes != null ? A.holes : 6), orange: A.orange != null ? A.orange : [1, 4],
+        holeR: A.holeR != null ? A.holeR : 11, holeDist: A.holeDist != null ? A.holeDist : 0.8,
+        slotW: A.slotW != null ? A.slotW : 18,
+        slotTop: A.slotTop != null ? A.slotTop : 999, // top opening width (999 = full top)
+        pOrange: A.pOrange != null ? A.pOrange : 1 / 3,
+        fric: A.fric != null ? A.fric : 0.35,
+        inTime: 0, rest: A.restitution != null ? A.restitution : 0.3, tag: p.id };
+      this.parts.push(r); this.rotors.push(r);
+      const e = Math.max(r.rx, r.ry) + this.ballR + 4;
+      this.partBB.push([r.x - e, r.y - e, r.x + e, r.y + e]);
+    } else if (p.kind === 'plus' || p.kind === 'mouth') {
+      // NOTE: sensors live in this.sensors, NOT this.parts — do NOT push partBB here
+      // (partBB is index-locked to this.parts; a push here misaligns every later part).
+      const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
+      const s = { kind: 'oneway', x: p.x, y: p.y, w: w, h: h, rot: (p.rot || 0) * PHYS_D2R,
+        tag: p.id, type: p.kind === 'plus' ? 'plus' : (A.startTag || 'heso'),
+        // v6 (task4): GOスルー / FAIR STARTカウンターは「通過しても玉を消さない」sensor。
+        // 実機の GO(スルーチャッカー)・機械式カウンタは球を止めないので、イベントだけ通知する。
+        passthrough: A.passthrough === true,
+        // v7 (task5): 電チューは左打ち中は閉じている（実機の特図1では開かない）。
+        // 閉じている間は sensor を発動させず、玉を上部で跳ね返す（=無駄玉だが始動しない）。
+        closedLeft: A.closedLeft === true };
+      this.sensors.push(s);
+    } else if (p.kind === 'hole') {
+      const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
+      const s = { kind: 'open', x: p.x, y: p.y, w: w, h: h, rot: (p.rot || 0) * PHYS_D2R,
+        tag: p.id, type: (A.drainTag || 'drain') };
+      this.sensors.push(s);
+    }
+    // label / other: ignore
+  }
+};
+
+PachinkoPhysics.prototype.setFlip = function (f, state) {
+  f.state = state ? 1 : 0;
+  f.target = f.base + f.state * f.dir * f.maxA;
+};
+
+PachinkoPhysics.prototype.launch = function (mode) {
+  const r = this.rng;
+  let b;
+  if (mode === 'right') {
+    const sx = this.rightX + (r() * 2 - 1) * 2;
+    b = { x: sx, y: this.launchY, vx: (r() * 2 - 1) * 15, vy: -(this.rightV + r() * 120), mode: 'right' };
+  } else {
+    const sx = this.launchX + (r() * 2 - 1) * this.launchXJit;
+    b = { x: sx, y: this.launchY, vx: (r() * 2 - 1) * 60, vy: -(this.launchV + (r() * 2 - 1) * this.launchVJit), mode: 'left' };
+  }
+  b.px = b.x; b.py = b.y; b.age = 0; b.slow = 0;
+  b.flipDecided = false;
+  b.rotorIn = -1; b.rotorAge = 0; b.channel = false;
+  b.rotorDecided = false; b.rotorOrange = false;
+  b.rotorRoute = false; // v5: set by FAIR START distribution coin (open) => guaranteed rotor capture
+  b._inS = null;
+  this.balls.push(b);
+  return b;
+};
+
+// FAIR START gate: coin when a rising left ball crosses trigger line
+// v6 (task4): 廃止。実機の FAIR START は機械式カウンター（5玉に1玉）で、RNGコインではない。
+// 09-pachinko.js の pachPhysOpts から opts.flip を削除したため flipCtrl=null →
+// stepBall から呼ばれても即 return する（何もしない）。gate フリッパー部品も盤から削除済み。
+PachinkoPhysics.prototype.flipTrigger = function (b, h) {
+  const F = this.flipCtrl;
+  if (!F || b.mode !== 'left' || b.channel) return;
+  // v5: reset flap to CLOSED state when the ball is below the reset line.
+  // NOTE: does NOT set flipDecided (v4 bug: a launched ball at y=launchY>resetY
+  // was marked decided at t0 => the coin never fired and the flap never moved).
+  // The flipper physically sits between resetY and trigY, so the reset is invisible
+  // to a ball that has already passed above it.
+  if (F.resetY != null && b.y > F.resetY) {
+    for (const f of this.flippers) if (f.tag === F.flipTag) this.setFlip(f, 0);
+  }
+  if (b.flipDecided) return;
+  // v5 fix (a): the age cap is REMOVED, and the crossing test is a SWEPT
+  // segment test on the just-completed step (prev -> cur): "the ball crossed
+  // the trigger line upward" = prev above/on the line, cur below it, and the
+  // step moved upward (b.y < b.py).
+  // The old test (vy < 0 && py >= trigY-1 && y < trigY) used a 1mm window and
+  // the CURRENT vy: a ball whose 15mm substep landed 1.5mm ABOVE the line,
+  // then got bounced by the gate bar (vy flips), never satisfied it (18/500
+  // lost their coin => lost from the 1/5 distribution => rotorStart deficit).
+  // The swept test fires on the straddling step regardless of the post-bounce
+  // velocity, so every ball that passes the distribution line upward coins.
+  if (b.y < b.py && b.py >= F.trigY && b.y < F.trigY &&
+      Math.abs(b.x - (F.x != null ? F.x : this.bw / 2)) < F.trigW) {
+    b.flipDecided = true;
+    const open = this.rng() < F.p; // open => ball continues to the ROTOR (1/5 fair start)
+    for (const f of this.flippers) if (f.tag === F.flipTag) this.setFlip(f, open ? 1 : 0);
+    b.rotorRoute = open;
+  }
+};
+
+PachinkoPhysics.prototype.hitCircle = function (b, p) {
+  const dx = b.x - p.x, dy = b.y - p.y;
+  const rr = this.ballR + p.r;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= rr * rr || d2 < 1e-9) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  b.x = p.x + nx * rr; b.y = p.y + ny * rr;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) {
+    b.vx -= (1 + p.rest) * vn * nx;
+    b.vy -= (1 + p.rest) * vn * ny;
+    if (p.jitter) { b.vx += (this.rng() * 2 - 1) * p.jitter; }
+  }
+};
+
+PachinkoPhysics.prototype.hitOBB = function (b, p, cA, sA, surfVx, surfVy) {
+  const dx = b.x - p.x, dy = b.y - p.y;
+  const lx = dx * cA + dy * sA, ly = -dx * sA + dy * cA;
+  const cw = p.w / 2 + this.ballR, ch = p.h / 2 + this.ballR;
+  if (lx > cw || lx < -cw || ly > ch || ly < -ch) return;
+  if (p.oneway === 'top') {
+    // v4.2 one-way CEILING: only a ball whose previous position was ABOVE the top
+    // edge collides. On contact we snap the ball to the TOP edge and reflect the
+    // local downward velocity — NEVER push it down through the wall.
+    // (v4 nearest-point push sent a ball that tunneled just below the thin roof
+    // further DOWN + into the box => false fieldHeso events.)
+    const pdx = b.px - p.x, pdy = b.py - p.y;
+    const ply = -pdx * sA + pdy * cA;
+    if (ply >= -p.h / 2) return; // escaped/passed already: let it go
+    const tly = -(p.h / 2 + this.ballR);
+    b.x = p.x + lx * cA - tly * sA;
+    b.y = p.y + lx * sA + tly * cA;
+    const vlx = b.vx * cA + b.vy * sA;
+    let vly = -b.vx * sA + b.vy * cA;
+    if (vly > 0) vly = -vly * (1 + p.rest);
+    b.vx = vlx * cA - vly * sA;
+    b.vy = vlx * sA + vly * cA;
+    return;
+  }
+  const cx = Math.max(-p.w / 2, Math.min(p.w / 2, lx));
+  const cy = Math.max(-p.h / 2, Math.min(p.h / 2, ly));
+  const ddx = lx - cx, ddy = ly - cy;
+  const d2 = ddx * ddx + ddy * ddy;
+  if (d2 >= this.ballR * this.ballR) {
+    // v5.1 CCD (slab test): ball center is OUTSIDE the inflated box, but the
+    // just-completed step (prev -> cur) may have crossed the box VOLUME (full
+    // tunnel through a thin wall at 5000mm/s = 21mm/substep). The v5.2 fix below
+    // reuses the same resolver for the band region; see hitOBBCcd.
+    this.hitOBBCcd(b, p, cA, sA);
+    return;
+  }
+  // v5.2 CCD (band region): endpoint is INSIDE the ballR-inflated band around the
+  // box, but the prev->cur segment crossed the box VOLUME — a full tunnel through
+  // a THIN wall whose far side the endpoint now sits on (5mm wall < 14mm ball:
+  // a 21mm step can land 2-7mm past the far face, d2 in (0, ballR^2)).
+  // The plain nearest-point push below would push the ball FURTHER across to the
+  // far side, and since it moves along the push the velocity is NOT reflected
+  // (vn>0) — the ball simply teleports through the wall and keeps going.
+  // Measured (seed 6748): 5000mm/s ball, step lands 5.2mm past the corridor wall's
+  // far face => pushed 1.9mm farther, still +5000mm/s, trapped in the sealed
+  // corridor, ceiling bounce, fell into the IN mouth. 8/10000 = 0.08% phantom IN.
+  // Resolution (identical to the outside case): rewind to the first entry point,
+  // place the ball on the entry side, reflect the velocity. The d2=0 case (center
+  // strictly inside the box) is left to the v5c2 entry-side push below — v5
+  // convergence was verified with that exact behavior, so it is untouched.
+  if (d2 > 1e-9 && this.hitOBBCcd(b, p, cA, sA)) return;
+  let nlx, nly, d;
+  if (d2 > 1e-9) { d = Math.sqrt(d2); nlx = ddx / d; nly = ddy / d; }
+  else {
+    // v5 fix (c2): ball CENTER inside the OBB box — it tunnelled into a thin
+    // wall within one substep. Push it back out the way it CAME IN, so a ball
+    // can never be teleported across a wall to the far side:
+    //   old code pushed local-y (carried a ball DOWN thin walls into the
+    //   channel); a plain sign-offset push pushes it THROUGH the wall. Both
+    //   leaked false INs (seeds 1290/1425: ball entered the 5mm channel side
+    //   while moving laterally and was carried into the channel to the IN).
+    //  1) previous position outside on this axis -> push toward that side
+    //  2) else push opposite the current local velocity (it is moving IN)
+    //  3) else (v~0 on that axis) push along the current offset side
+    const penX = p.w / 2 - Math.abs(lx);
+    const penY = p.h / 2 - Math.abs(ly);
+    if (penX < penY) {
+      const plx = (b.px - p.x) * cA + (b.py - p.y) * sA;
+      if (Math.abs(plx) > p.w / 2) { nlx = plx > 0 ? 1 : -1; }
+      else {
+        const vlx = b.vx * cA + b.vy * sA;
+        nlx = vlx > 0 ? -1 : (vlx < 0 ? 1 : (lx >= 0 ? 1 : -1));
+      }
+      nly = 0;
+    } else {
+      const ply2 = -(b.px - p.x) * sA + (b.py - p.y) * cA;
+      if (Math.abs(ply2) > p.h / 2) { nly = ply2 > 0 ? 1 : -1; }
+      else {
+        const vly = -b.vx * sA + b.vy * cA;
+        nly = vly > 0 ? -1 : (vly < 0 ? 1 : (ly >= 0 ? 1 : -1));
+      }
+      nlx = 0;
+    }
+    d = 0;
+  }
+  const wx = nlx * cA - nly * sA, wy = nlx * sA + nly * cA; // world normal
+  const push = this.ballR - d;
+  b.x += wx * push; b.y += wy * push;
+  const rvx = b.vx - surfVx, rvy = b.vy - surfVy;
+  const vn = rvx * wx + rvy * wy;
+  if (vn < 0) {
+    b.vx = rvx - (1 + p.rest) * vn * wx + surfVx;
+    b.vy = rvy - (1 + p.rest) * vn * wy + surfVy;
+  }
+};
+
+// CCD slab crossing test (v5.1/v5.2): does the just-completed step segment
+// (prev -> cur, in the box frame) pass through the box VOLUME with real depth?
+// If yes: rewind to the first entry point, place the ball ballR on the entry
+// side, reflect the velocity off that face. Returns true if it resolved.
+PachinkoPhysics.prototype.hitOBBCcd = function (b, p, cA, sA) {
+  const plx = (b.px - p.x) * cA + (b.py - p.y) * sA;
+  const ply = -(b.px - p.x) * sA + (b.py - p.y) * cA;
+  const lx = (b.x - p.x) * cA + (b.y - p.y) * sA;
+  const ly = -(b.x - p.x) * sA + (b.y - p.y) * cA;
+  const dX = lx - plx, dY = ly - ply;
+  const hw = p.w / 2, hh = p.h / 2;
+  let tEnter = -1, tExit = 2, cross = true;
+  if (Math.abs(dX) < 1e-12) {
+    if (plx < -hw || plx > hw) cross = false;
+  } else {
+    let ta = (-hw - plx) / dX, tb = (hw - plx) / dX;
+    if (ta > tb) { const s = ta; ta = tb; tb = s; }
+    tEnter = Math.max(tEnter, ta); tExit = Math.min(tExit, tb);
+  }
+  if (cross) {
+    if (Math.abs(dY) < 1e-12) {
+      if (ply < -hh || ply > hh) cross = false;
+    } else {
+      let ta = (-hh - ply) / dY, tb = (hh - ply) / dY;
+      if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      tEnter = Math.max(tEnter, ta); tExit = Math.min(tExit, tb);
+    }
+  }
+  if (cross && tExit > tEnter) {
+    const stepLen = Math.hypot(dX, dY);
+    if (stepLen * (tExit - tEnter) > 0.1) { // real crossing, not a measure-zero graze
+      const te = Math.max(0, Math.min(1, tEnter));
+      const ex = plx + dX * te, ey = ply + dY * te;
+      let nx = plx - ex, ny = ply - ey; // toward the side the ball came from
+      let nl = Math.hypot(nx, ny);
+      if (nl < 1e-9) {
+        const vlx = b.vx * cA + b.vy * sA, vly = -b.vx * sA + b.vy * cA;
+        nl = Math.hypot(vlx, vly);
+        if (nl < 1e-9) return false;
+        nx = -vlx / nl; ny = -vly / nl;
+      } else { nx /= nl; ny /= nl; }
+      const wx = nx * cA - ny * sA, wy = nx * sA + ny * cA; // world normal
+      b.x = p.x + (ex + nx) * cA - (ey + ny) * sA;
+      b.y = p.y + (ex + nx) * sA + (ey + ny) * cA;
+      b.px = b.x; b.py = b.y;
+      const vn = b.vx * wx + b.vy * wy;
+      if (vn < 0) {
+        b.vx -= (1 + p.rest) * vn * wx;
+        b.vy -= (1 + p.rest) * vn * wy;
+      }
+      return true;
+    }
+  }
+  return false;
+};
+
+// annulus (curve): band [R-t/2, R+t/2] within angular span a0..a1 (0=up clockwise) + rot
+PachinkoPhysics.prototype.hitAnnulus = function (b, p) {
+  const dx = b.x - p.x, dy = b.y - p.y;
+  const d = Math.hypot(dx, dy);
+  const R = p.R, t = p.t, br = this.ballR;
+  const dOut = R + t / 2 + br, dIn = R - t / 2 - br;
+  if (d > dOut || d < Math.max(0, dIn)) return;
+  let a = Math.atan2(dx, -dy); // 0 at up, positive clockwise
+  a -= p.rot;
+  a = ((a % PHYS_TAU) + PHYS_TAU) % PHYS_TAU;
+  const span = (((p.a1 - p.a0) % PHYS_TAU) + PHYS_TAU) % PHYS_TAU || PHYS_TAU;
+  const rel = ((a - p.a0) % PHYS_TAU + PHYS_TAU) % PHYS_TAU;
+  if (rel > span + 0.002 && span < PHYS_TAU - 0.002) return;
+  const nx = dx / d, ny = dy / d;
+  if (d < R) { // inside edge: push inward (hard snap for tunneling)
+    b.x = p.x + nx * (R - t / 2 - br); b.y = p.y + ny * (R - t / 2 - br);
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn < 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
+  } else { // outer edge: push outward
+    b.x = p.x + nx * (R + t / 2 + br); b.y = p.y + ny * (R + t / 2 + br);
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn > 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
+  }
+};
+
+PachinkoPhysics.prototype.hitFlipper = function (b, f) {
+  const cA = Math.cos(f.ang), sA = Math.sin(f.ang);
+  // ball in hinge frame (bar spans local x 0..len)
+  const dx = b.x - f.hx, dy = b.y - f.hy;
+  const lx = dx * cA + dy * sA, ly = -dx * sA + dy * cA;
+  const cw = f.len + this.ballR, ch = f.wid / 2 + this.ballR;
+  if (lx > cw || lx < -this.ballR || ly > ch || ly < -ch) return;
+  if (f.oneway === 'bottom') {
+    // v5 fix: a ROUTED ball (FAIR START distribution coin = open) passes through
+    // the gate bar in ANY swing state — the flap is open for it; it is on its
+    // way to the rotor and must not be bounced off the mid-swing bar.
+    if (b.rotorRoute) return;
+    // v5 FAIR START gate: one-way from ABOVE. A ball whose previous position
+    // was above the bottom edge (falling from above, e.g. dome return) passes
+    // through. A ball coming from below (rising) collides: snap to the bottom
+    // edge and reflect local upward velocity (a rising ball is stopped/bounced).
+    const pdx = b.px - f.hx, pdy = b.py - f.hy;
+    const ply = -pdx * sA + pdy * cA;
+    if (ply < f.wid / 2) return; // came from above: let it pass
+    const tly = f.wid / 2 + this.ballR;
+    b.x = f.hx + lx * cA - tly * sA;
+    b.y = f.hy + lx * sA + tly * cA;
+    const vlx = b.vx * cA + b.vy * sA;
+    let vly = -b.vx * sA + b.vy * cA;
+    if (vly < 0) vly = -vly * (1 + f.rest);
+    b.vx = vlx * cA - vly * sA;
+    b.vy = vlx * sA + vly * cA;
+    return;
+  }
+  const cx = Math.max(0, Math.min(f.len, lx));
+  const cy = Math.max(-f.wid / 2, Math.min(f.wid / 2, ly));
+  const ddx = lx - cx, ddy = ly - cy;
+  const d2 = ddx * ddx + ddy * ddy;
+  if (d2 >= this.ballR * this.ballR || d2 < 1e-9) return;
+  const d = Math.sqrt(d2), nlx = ddx / d, nly = ddy / d;
+  const wx = nlx * cA - nly * sA, wy = nlx * sA + nly * cA;
+  const push = this.ballR - d;
+  b.x += wx * push; b.y += wy * push;
+  // surface velocity at contact (rigid body rotating about hinge)
+  const rvx = b.vx - f.angV * (-(b.y - f.hy));
+  const rvy = b.vy - f.angV * (b.x - f.hx);
+  const vn = rvx * wx + rvy * wy;
+  if (vn < 0) {
+    b.vx = rvx - (1 + f.rest) * vn * wx + f.angV * (-(b.y - f.hy));
+    b.vy = rvy - (1 + f.rest) * vn * wy + f.angV * (b.x - f.hx);
+  }
+};
+
+// rotor v3: solid ellipse except openings (top slot + bottom slot).
+// Ball crossing the TOP edge (any direction) => captured (interior mode).
+// At capture: one-time coin pOrange => orange = hidden channel to heso (start).
+// Non-orange: bounces inside shrunken ellipse (drum friction), exits bottom slot.
+PachinkoPhysics.prototype.hitRotor = function (b, r, h) {
+  const cA = Math.cos(-r.rot), sA = Math.sin(-r.rot);
+  const dx = b.x - r.x, dy = b.y - r.y;
+  const fx = dx * cA + dy * sA, fy = -dx * sA + dy * cA;
+  const br = this.ballR;
+  const eIn = (fx * fx) / (r.rx * r.rx) + (fy * fy) / (r.ry * r.ry);
+  const sx = r.rx - br, sy = r.ry - br;
+  const eShr = (fx * fx) / (sx * sx) + (fy * fy) / (sy * sy);
+  // --- interior (captured) ---
+  if (b.rotorIn === 2) {
+    b.rotorAge += h;
+    if (eShr >= 1) {
+      // poking out: through an opening? let it, else push back inside
+      const overTop = fy < 0 && Math.abs(fx) < r.slotTop / 2;
+      const overSlot = fy > 0 && Math.abs(fx) < r.slotW / 2;
+      if (overTop || overSlot) {
+        if (eIn >= 1) { b.rotorIn = -1; b.rotorAge = 0; } // fully out
+        return;
+      }
+      // push back to shrunken boundary (inward), reflect + drum friction
+      const gx = (2 * fx) / (sx * sx), gy = (2 * fy) / (sy * sy);
+      const gl = Math.hypot(gx, gy) || 1;
+      let nx = (gx / gl) * cA - (gy / gl) * sA;
+      let ny = (gx / gl) * sA + (gy / gl) * cA;
+      nx = -nx; ny = -ny; // inward
+      const sc = 1 / Math.sqrt(Math.max(1e-9, eShr));
+      b.x = r.x + fx * sc * cA - fy * sc * sA;
+      b.y = r.y + fx * sc * sA + fy * sc * cA;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn > 0) { // moving outward -> reflect inward
+        b.vx -= (1 + r.rest) * vn * nx;
+        b.vy -= (1 + r.rest) * vn * ny;
+      }
+      // drum surface friction (tangential coupling at contact)
+      const tvx = -r.omega * fy * cA - 0 * fy, tvy = 0; // placeholder (rot=0 handled below)
+      const tvx2 = r.omega * (-fy), tvy2 = r.omega * (fx); // world tangential (rot=0)
+      b.vx += (tvx2 - b.vx) * r.fric * 0.1;
+      b.vy += (tvy2 - b.vy) * r.fric * 0.1;
+      return;
+    }
+    // safety: forced slot exit
+    if (b.rotorAge > 4) {
+      b.x = r.x; b.y = r.y + r.ry + br + 1;
+      b.px = b.x; b.py = b.y;
+      b.rotorIn = -1; b.rotorAge = 0;
+      b.vx *= 0.3; b.vy = Math.abs(b.vy) * 0.3 + 60;
+    }
+    return;
+  }
+  // --- v6 capture: FAIR START ルート確定球（カウンタは 09-pachinko.js が決める）---
+  // 実機: 5玉に1玉が回転体へ仕分けされ、その球は必ず円形穴輪の穴に入る（8穴中3穴=1/3がヘソ）。
+  // 2D 実装: 穴輪は「半径 rx の円盤」として衝突するので、仕分け球が輪の正面（穴の帯）に
+  // 入った時点で捕捉し、抽選結果で出口を変える:
+  //   1/3 (pOrange)  = 当たり穴 → 輪の内部を通る隐藏チャネルで直下の HEART へ（実機でも
+  //                    回転体の内側を玉が降りる構造。円盤はソリッドなので物理的には通れない）
+  //   2/3            = 外れ穴 → 輪の側面（交互の穴位置）へ落として钉盤へ返す（ヘソには届かない）
+  // 捕捉帯は穴の配置半径(rx*holeDist)より広め。回転体はヘソの真上なので、
+  // 仕分け球が輪の上部に入る限り必ず処理される。
+  if (b.mode === 'left' && b.rotorRoute && !b.channel && b.rotorIn !== 2 &&
+      b.y < r.y + r.ry + br + 22 && b.y > r.y - r.ry - br - 22 &&
+      Math.abs(b.x - r.x) < r.rx + br + 22) {
+    b.rotorRoute = false;
+    if (b.rotorDecided !== true) {
+      b.rotorOrange = this.rng() < r.pOrange;
+      b.rotorDecided = true;
+    }
+    if (b.rotorOrange) {
+      b.channel = true;                 // 当たり穴: 隐藏チャネルでヘソへ（_hesoTarget 参照）
+      b.vx *= 0.1; b.vy = Math.max(b.vy, 40);
+    } else {                            // 外れ穴: 輪の左右交互の出口へ弾き出す
+      const side = (b.x >= r.x) ? 1 : -1;
+      b.x = r.x + side * (r.rx + br + 1);
+      b.y = r.y + r.ry * 0.45;
+      b.px = b.x; b.py = b.y;
+      b.vx = side * (120 + this.rng() * 160);
+      b.vy = 60 + this.rng() * 120;
+    }
+    return;
+  }
+  // --- solid rim (outside; top edge is open slot) ---
+  const m = (fx * fx) / ((r.rx + br) * (r.rx + br)) + (fy * fy) / ((r.ry + br) * (r.ry + br));
+  if (m >= 1) return;
+  if (fy < -r.ry * 0.4 && Math.abs(fx) < r.slotTop / 2) return; // top opening: no collision
+  const gx = (2 * fx) / ((r.rx + br) * (r.rx + br)), gy = (2 * fy) / ((r.ry + br) * (r.ry + br));
+  const gl = Math.hypot(gx, gy) || 1;
+  const wx = (gx / gl) * cA - (gy / gl) * sA, wy = (gx / gl) * sA + (gy / gl) * cA;
+  const push = this.ballR * (1 - Math.sqrt(m)) + 0.05;
+  b.x += wx * push * 3; b.y += wy * push * 3;
+  const vn = b.vx * wx + b.vy * wy;
+  if (vn < 0) {
+    b.vx -= (1 + r.rest) * vn * wx;
+    b.vy -= (1 + r.rest) * vn * wy;
+  }
+  // ball deep inside without capture (tunnel): push out
+  if (eIn < 1 && m < 1) {
+    const g2x = (2 * fx) / (r.rx * r.rx), g2y = (2 * fy) / (r.ry * r.ry);
+    const g2l = Math.hypot(g2x, g2y) || 1;
+    const nx = (g2x / g2l) * cA - (g2y / g2l) * sA, ny = (g2x / g2l) * sA + (g2y / g2l) * cA;
+    const kx = r.rx + br, ky = r.ry + br;
+    const mm = (fx * fx) / (kx * kx) + (fy * fy) / (ky * ky);
+    if (mm < 1) {
+      const sc = 1 / Math.sqrt(Math.max(1e-9, mm));
+      b.x = r.x + fx * sc * cA - fy * sc * sA;
+      b.y = r.y + fx * sc * sA + fy * sc * cA;
+    }
+    const vn2 = b.vx * nx + b.vy * ny;
+    if (vn2 < 0) { b.vx -= (1 + r.rest) * vn2 * nx; b.vy -= (1 + r.rest) * vn2 * ny; }
+  }
+};
+
+PachinkoPhysics.prototype.hitSensor = function (b, s) {
+  const cA = Math.cos(s.rot), sA = Math.sin(s.rot);
+  const dx = b.x - s.x, dy = b.y - s.y;
+  const lx = dx * cA + dy * sA, ly = -dx * sA + dy * cA;
+  const inside = Math.abs(lx) < s.w / 2 && Math.abs(ly) < s.h / 2;
+  if (!inside) { if (b._inS === s) b._inS = null; return; }
+  if (b._inS === s) return; // already inside (no re-trigger)
+  b._inS = s;
+  // closedLeft: 左打ち中は閉じている電チュー（特図1では開かない）。始動せず跳ね返す。
+  //   縦だけ殺すと受け皿（導き壁）の中で往復して滞留するので、横へ押し出して戻り道へ落とす。
+  if (s.closedLeft && b.mode === 'left') {
+    b.y = s.y - s.h / 2 - this.ballR - 1;
+    b.vy = -(120 + this.rng() * 120);                 // 口から押し上げる（口の上で往復して滞留させない）
+    const side = b.x < s.x ? -1 : 1;
+    b.vx += side * (150 + this.rng() * 130);          // 口の外（戻り道側）へ払い出す
+    this.events.push({ type: 'chclosed', x: b.x, y: b.y, t: this.t, mode: b.mode, ball: b });
+    return;
+  }
+  if (s.kind === 'open') { // drain: any direction
+    this.events.push({ type: s.type, x: b.x, y: b.y, t: this.t, via: b.channel ? 'rotor' : 'field', mode: b.mode, ball: b });
+    this.killBall(b);
+    return;
+  }
+  // oneway: only from above
+  if (b.py < s.y) {
+    this.events.push({ type: s.type, x: b.x, y: b.y, t: this.t, via: b.channel ? 'rotor' : 'field', mode: b.mode, ball: b });
+    if (!s.passthrough) this.killBall(b); // v6: GO/FAIR は通過型（実機のスルー＝球を止めない）
+  }
+  // entered from below/side: passes through, no event
+};
+
+PachinkoPhysics.prototype.killBall = function (b) { b.dead = true; };
+
+PachinkoPhysics.prototype.stepBall = function (b, h) {
+  // channel: hidden drop to heso target (rotor start ball)
+  if (b.channel) {
+    const target = this._hesoTarget;
+    if (target) {
+      b.vx += (target.x - b.x) * 8 * h; b.vx *= Math.pow(0.4, h);
+      b.vy += this.g * h;
+      if (b.vy > 1200) b.vy = 1200;
+      b.px = b.x; b.py = b.y;
+      b.x += b.vx * h; b.y += b.vy * h;
+      if (b.y >= target.y - 2) {
+        this.events.push({ type: 'heso', x: target.x, y: target.y, t: this.t, via: 'rotor', mode: b.mode, ball: b });
+        this.killBall(b);
+      }
+    }
+    b.age += h;
+    if (b.age > this.maxLife) {
+      if (!b.dead) this.events.push({ type: 'timeout', x: b.x, y: b.y, t: this.t, via: 'rotor', mode: b.mode, ball: b });
+      this.killBall(b);
+    }
+    return;
+  }
+  // flipper controller trigger
+  this.flipTrigger(b, h);
+  // integrate
+  b.vy += this.g * h;
+  const dmp = Math.exp(-this.dragC * h);
+  b.vx *= dmp; b.vy *= dmp;
+  b.px = b.x; b.py = b.y;
+  b.x += b.vx * h; b.y += b.vy * h;
+  // frame bounds safety
+  if (b.y < this.ballR) { b.y = this.ballR; if (b.vy < 0) b.vy = -b.vy * 0.3; }
+  if (b.y > this.bh - this.ballR) { b.y = this.bh - this.ballR; if (b.vy > 0) b.vy = -b.vy * 0.3; }
+  if (b.x < this.ballR) { b.x = this.ballR; if (b.vx < 0) b.vx = -b.vx * 0.3; }
+  if (b.x > this.bw - this.ballR) { b.x = this.bw - this.ballR; if (b.vx > 0) b.vx = -b.vx * 0.3; }
+  // solids
+  for (let i = 0; i < this.parts.length; i++) {
+    const bb = this.partBB[i];
+    if (b.x < bb[0] || b.x > bb[2] || b.y < bb[1] || b.y > bb[3]) continue;
+    const p = this.parts[i];
+    if (p.kind === 'circle') this.hitCircle(b, p);
+    else if (p.kind === 'obb') {
+      const cA = Math.cos(p.rot), sA = Math.sin(p.rot);
+      this.hitOBB(b, p, cA, sA, 0, 0);
+    } else if (p.kind === 'annulus') this.hitAnnulus(b, p);
+    else if (p.kind === 'flipper') this.hitFlipper(b, p);
+    else if (p.kind === 'rotor') this.hitRotor(b, p, h);
+  }
+  // sensors
+  for (const s of this.sensors) {
+    this.hitSensor(b, s);
+    if (b.dead) return;
+  }
+  // stall kick (anywhere; slow balls get a random nudge)
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp < this.stallSpeed) b.slow += h; else b.slow = 0;
+  if (b.slow > this.stallTime) {
+    // v4.2: stronger dislodge kick. A 120-280 kick on a FLAT surface (one-way
+    // roof) only drifted the ball 5-15mm (hop airtime ~0.1s) => perpetual trap.
+    // 260-520 carries it across the whole roof/plate region in one hop.
+    // v5 fix (b): configurable [k0,k1] — mc.ts passes [320,640] so a ball
+    // stalled on the gate bar (18mm wide, 12deg tilt) hops ~0.12s and moves
+    // ~50mm, escaping the bar width in one hop.
+    const k0 = this.stallKick[0], k1 = this.stallKick[1];
+    b.vx += (this.rng() < 0.5 ? -1 : 1) * (k0 + this.rng() * (k1 - k0));
+    b.vy -= k0 + this.rng() * (k1 - k0);
+    b.slow = 0;
+  }
+  b.age += h;
+  if (b.age > this.maxLife) {
+    if (!b.dead) this.events.push({ type: 'timeout', x: b.x, y: b.y, t: this.t, via: b.channel ? 'rotor' : 'field', mode: b.mode, ball: b });
+    this.killBall(b);
+  }
+};
+
+PachinkoPhysics.prototype.step = function (dt) {
+  if (!this._hesoTarget) {
+    for (const s of this.sensors) if (s.type === 'heso') { this._hesoTarget = s; break; }
+  }
+  // v5: rotor SHAPE is fixed (the 2D cross-section of the rotating drum does
+  // not sweep); r.omega is used only for drum friction on captured balls.
+  // (v4 advanced r.rot += omega*dt: the "top slot" rotated with it and captures
+  // became a moving-target coincidence — 9/500 random tunnel events.)
+  for (const f of this.flippers) {
+    const da = f.target - f.ang;
+    if (Math.abs(da) > 1e-6) {
+      const maxStep = (f.maxRate != null ? f.maxRate : 14) * dt; // fast snap (real flappers blur)
+      const mv = Math.max(-maxStep, Math.min(maxStep, da));
+      f.angV = mv / dt;
+      f.ang += mv;
+    } else {
+      f.angV = 0;
+    }
+  }
+  const sub = Math.max(1, Math.ceil(dt / (1 / 240)));
+  const h = dt / sub;
+  for (let i = 0; i < sub; i++) {
+    for (let j = this.balls.length - 1; j >= 0; j--) {
+      const b = this.balls[j];
+      this.stepBall(b, h);
+      if (b.dead) this.balls.splice(j, 1);
+    }
+  }
+  this.t += dt;
+};
+
+global.PachinkoPhysics = PachinkoPhysics;
+global.mulberry32 = mulberry32;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑥-b パチンコ層（実物理 PachinkoPhysics + SAO夜空板 + 出玉トレー）
+   view(見た目) / physics(当たり判定) は板 JSON(SAO_BOARD_V2) で分離管理。
+   task5 の単位系（実機と同じ遊び方）:
+     - 発射 = 物理玉の消費のみ（launchRate 4.2玉/s）。発射そのものは回転を増やさない。
+     - 回転 = ヘソ(左) / 電チュー(右) 入賞1回 = 保留1個（最大4・FIFO）。
+       保留消化時に 1/33 ロールと演出が走る（消化時間 = effectMs。変動時間が回転の律速）。
+       保留満杯時の入賞は無効 → state.pachinko.resOverflow（UI 表示。実機の「玉が溢れる」）。
+     - 天井 floor=1500 は「回転」単位。drain/timeout = ハズレ（静粛）。
+     - 左打ち中の電チュー(ch)は閉じており跳ね返す（08-pachphys closedLeft）。
+     - 右打ち(ST)は電チュー入賞=ST1回転（実機 ST53/70 は回転数）。保留満杯なら発射を停止。
+   ════════════════════════════════════════════════════════════════ */
+const PC_D2R = Math.PI / 180;
+const PC_TAU = Math.PI * 2;
+const CG = CONFIG.pachinko.geo;
+const BOARD_PC = SAO_BOARD_V2.boards.pachinko;
+let PC_PHYS = null;                     // syncGeo → rebuildPcPhys()
+let PC_TRAY_TOP = CG.trayTop;           // 出玉トレー帯の上部
+let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars が決定論生成)
+// FAIR START 機械式カウンターは state.pachinko.fairCycle（保存対象。実機の機械式カン＝巻戻さない）
+// pc.resTimer = 保留消化の残り時間 ms（演出時間が回転の律速）
+const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }; // 台上玉 = PC_PHYS.balls
+
+/* ── 物理オプション（task6 B: 板を水平ミラー → 左レーン打ち出し）──
+   launchX/rightX = 左レーン中心 x=22.5（wk=10 / wj=35 の間）。**左打ち・右打ちとも同じレーン**を使う。
+     選択理由: 右打ちだけを電チュー直入れにすると、天井リターン帯(wh/wq)と GO/FAIR の配線が
+     右打ちで無経路になり「FAIR 5玉に1玉」の機械構造と切り離される。実機も右打ちは同じ打ち出し口を
+     使う（特図2は電チュー側のゲートで受ける）ため、同じレーンへ打ち上げて盤面を流す構成を維持した。
+   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値（板のミラーで不変更）。
+   flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
+   stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
+     [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
+   hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
+     当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
+     → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
+function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 26, launchY: 590,
+  rightX: 26, rightV: 3800,
+  stallKick: [160, 300], maxLife: 25 }; }
+function rebuildPcPhys() {
+  PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
+  PC_PHYS.rng = rng;                    // ゲームRNG共有(確率は実物理が決定)
+  pc.rot = 0; pc.swings.length = 0;
+}
+function buildPcStars() {
+  // 星は CG.screen 全域を埋める（大型LCD化で面積あたり密度を旧 240x52=24星 に揃える）
+  const s = CG.screen;
+  PC_STARS.length = 0;
+  const n = Math.max(24, Math.round(24 * (s.w * s.h) / (240 * 52)));
+  for (let i = 0; i < n; i++) PC_STARS.push({ x: s.x + 6 + rng() * (s.w - 12), y: s.y + 5 + rng() * (s.h - 10), r: 0.7 + rng() * 1.2, a: 0.25 + rng() * 0.6 });
+}
+function rotorOmega() { const r = PC_PHYS && PC_PHYS.rotors[0]; return r ? r.omega : 9; }
+
+/* ── 確率通過テロップ（パチンコ fg 表示時のみ。bg/オフライン発生は active=false で破棄）── */
+const telex = { items: [], active: false };
+let telexEl = null; // boot で #telex DOM を代入
+function pushTele(text, tier) {
+  if (!telex.active) return;
+  telex.items.push({ text: text, tier: tier || 'normal', t: 0 });
+  if (telex.items.length > 16) telex.items.shift();
+}
+function syncTele(dt) {
+  if (!telex.items.length) return;
+  for (const it of telex.items) it.t += dt;
+  while (telex.items.length && telex.items[0].t > 3.5) telex.items.shift();
+}
+function renderTelex() {
+  if (!telexEl) return;
+  let html = '';
+  for (const it of telex.items) html += '<div class="pcTele t-' + (it.tier || 'normal') + '" style="opacity:' + Math.max(0, 1 - it.t / 3.5).toFixed(2) + '">' + it.text + '</div>';
+  if (html !== telexEl._lastHtml) { telexEl._lastHtml = html; telexEl.innerHTML = html; }
+}
+
+/* ── 大当り振り分け（実機: Epi 1.5% / LAST FLOOR 48.5%→BATTLE / CODE:871 50%）──
+   out=経済結果(変更のみ)。e=getPachEcon結果。grant=出玉付与。payDelta=出玉強化Δ。*/
+function applyPachWin(out, e, r, grant, payDelta) {
+  const P = CONFIG.pachinko, s = state.pachinko.session;
+  const w = r();
+  if (w < P.winSplit.epilogue) {
+    grant(stochasticRange(P.payout.epilogueRange[0], P.payout.epilogueRange[1], r) + payDelta, 'epilogue', true);
+    out.fxLabel = 'EPILOGUE!'; out.fxKey = 'big';
+    out.tele.push({ text: 'EPILOGUE 1.5%', tier: 'epic' });
+  } else if (w < P.winSplit.epilogue + P.winSplit.lastFloor) {
+    grant(e.payout300, 'lastFloor', false);
+    out.fxKey = 'normal';
+    if (r() < e.battleWin) {
+      out.fxLabel = 'LAST FLOOR';
+      out.tele.push({ text: 'LAST FLOOR 48.5%', tier: 'normal' });
+      s.mode = 'sr'; s.st = P.rush.st; s.wins = 0;
+      out.tele.push({ text: 'BATTLE 勝利 → SWORD RUSH', tier: 'good' });
+    } else {
+      out.fxLabel = 'CODE:871';
+      out.tele.push({ text: 'BATTLE 敗北 → CODE:871', tier: 'normal' });
+    }
+  } else {
+    grant(e.payout300, 'code871', false);
+    out.fxLabel = 'CODE:871'; out.fxKey = 'normal';
+    out.tele.push({ text: 'CODE:871 50%', tier: 'normal' });
+  }
+}
+
+/* ── 右打ち(SR/WoU)経済判定: 発射時点で旧 1/51.6 ダイヤ確定 ──
+   rollPachFire の右打ち分岐を一字一句で関数化(out/s は in-place 変更)。動作不変を保証。*/
+function rollPachRight(out, s, e, r, grant, payDelta) {
+  const P = CONFIG.pachinko;
+  const W = (s.mode === 'sr' ? P.rush : P.wou);
+  const sesName = s.mode;
+  s.st = Math.max(0, s.st - 1);
+  out.win = r() < e.rightProb;
+  if (!out.win) {
+    out.route = 'free';
+    if (s.st <= 0) { s.mode = 'normal'; s.st = 0; state.pachinko.rotation = 0; out.tele.push({ text: sesName === 'sr' ? 'SWORD RUSH 終了' : 'W O U 終了', tier: 'normal' }); }
+    return;
+  }
+  out.route = 'heso'; out.hesoVia = 'right'; // 視覚代理: 右打ち当選球は右(密封)チャネルへ
+  state.pachinko.rotation = 0;
+  state.pachinko.totalHits++;
+  s.wins++;
+  s.st = W.st; // ST回復（実機: 当選でST再カウント）
+  out.fxKey = 'rush';
+  out.fxLabel = sesName === 'sr' ? 'SWORD RUSH' : 'W O U';
+  out.tele.push({ text: '右 1/51.6', tier: 'good' });
+  grant(e.payoutRush, sesName, false); // 1500玉(+強化) → 銀/金（直接変換）
+  if (sesName === 'sr') {
+    // 決意の刃: 発生55% → 成功40% → WoU / 失敗65% → EPILOGUE決戦(=虹LT)
+    let exit = null;
+    if (r() < e.willFire) { if (r() < e.willWin) exit = 'wou'; else if (r() < P.rush.willBlade.decide) exit = 'epi'; }
+    if (exit === 'wou') { s.mode = 'wou'; s.st = P.wou.st; s.wins = 0; out.tele.push({ text: '決意の刃 → W O U', tier: 'good' }); }
+    else if (exit === 'epi') { grant(stochasticRange(P.payout.epilogueRange[0], P.payout.epilogueRange[1], r) + payDelta, 'epilogue', true); out.fxLabel = 'EPILOGUE!'; out.fxKey = 'big'; s.mode = 'normal'; out.tele.push({ text: '決意の刃 → EPILOGUE', tier: 'epic' }); }
+    else if (r() < e.srContinue) { /* SR継続 */ }
+    else { s.mode = 'normal'; out.tele.push({ text: 'SWORD RUSH 終了', tier: 'normal' }); }
+  } else {
+    // WoU: SWORD DRIVE発生40% → 虹LT / 継続75%
+    if (r() < e.swordDrive) { grant(stochasticRange(P.payout.swordDriveRange[0], P.payout.swordDriveRange[1], r) + payDelta, 'swordDrive', true); out.fxLabel = 'SWORD DRIVE!'; out.fxKey = 'big'; out.tele.push({ text: 'SWORD DRIVE', tier: 'epic' }); }
+    if (r() < e.wouContinue) { /* WoU継続 */ }
+    else { s.mode = 'normal'; out.tele.push({ text: 'W O U 終了', tier: 'normal' }); }
+  }
+}
+
+function isRightSession() { const s = state.pachinko.session; return !!(s && (s.mode === 'sr' || s.mode === 'wou')); }
+/* ── 発射1球分の起動（task5: 発射は物理玉の消費だけ。回転・経済は保留消化側）──
+   実機: 打ち出し ≈4.15玉/s。玉がヘソ/電チューに入るまで回転は増えない。
+   SR/WoU(右打ち)でも発射時は经济ロールしない（電チュー入賞=保留1個で消化）。*/
+function launchPachPhys(foreground) {
+  const P = CONFIG.pachinko;
+  if (!P.enabled || !PC_PHYS) return null;
+  const ses = state.pachinko.session;
+  if (!P.infiniteBalls) {                                  // デバッグ: infiniteBalls=true なら玉を消費しない
+    if (state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ→待機
+    state.pachinko.idle = false;
+    state.resources.smartBall -= 1;
+  } else {
+    state.pachinko.idle = false;
+  }
+  const inSes = isRightSession();
+  const b = PC_PHYS.launch(inSes ? 'right' : 'left');
+  b.res = { fired: true, mode: inSes ? 'right' : 'left', win: false, floorHit: false, route: 'free',
+    rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
+  b.fg = foreground;
+  // launcherフリッパー演出(エンジンが base+dir*maxA へスイング。update で base へ復帰)
+  const lf = PC_PHYS.flippers.find(function (f) { return f.tag === 'launcher'; });
+  if (lf) { lf.target = lf.base + lf.dir * lf.maxA; pc.swings.push({ f: lf, t: 0, back: 0.12 }); }
+  return b;
+}
+
+/* ── 保留（実機 最大4個）──
+   ヘソ/プラス(左)・電チュー(右) 入賞 = 保留1個。満杯なら入賞は無効（実機の「玉が溢れる」）。
+   消化は FIFO。消化時間は演出時間 effectMs（miss=normal 1600ms）で、変動時間が回転の律速。*/
+function pushReserve(via, fg, x, y) {
+  const P = CONFIG.pachinko;
+  const R = state.pachinko.reserves || (state.pachinko.reserves = []);
+  if (R.length >= P.resMax) {                     // 満杯 = 無効入賞（発射は止まらないが無駄玉）
+    state.pachinko.resOverflow++;
+    if (x != null) pc.pops.push({ x: x, y: y - 14, t: 0, text: '溢れ', color: 'rgba(255,120,120,.75)', size: 10 });
+    return false;
+  }
+  R.push({ via: via, fg: !!fg });
+  if (x != null) pc.pops.push({ x: x, y: y - 12, t: 0, text: '保留' + R.length, color: '#7fd4ff', size: 10 });
+  return true;
+}
+
+/* ── 保留1個の消化 = 1回転の確定（当否ロール + 演出）──
+   戻り値 = 次の消化までの時間 ms（miss は effectMs.normal。当選は fxKey 別）*/
+function runRotation(en) {
+  const P = CONFIG.pachinko, s = state.pachinko.session;
+  const e = getPachEcon(en.fg);
+  const res = { fired: true, mode: en.via === 'chucker' ? 'right' : 'left', win: false, floorHit: false,
+    route: 'heso', rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
+  const mult = en.fg ? P.foreground.payoutMult : 1;
+  const payDelta = upgradeDelta('pcHitPayout');
+  const grant = (balls, type, viaQueue) => {
+    const nb = Math.max(1, Math.round(balls * mult));
+    res.rankId = P.sessionRank[type];
+    grantPachinkoPayout(nb, res.rankId, viaQueue);
+    res.payoutBalls += nb;
+  };
+  state.pachinko.totalRotations++;               // 統計の「回転」= 消化した回転（発射玉数ではない）
+  const m0 = snapMb(), sc0 = state.resources.score;
+  if (en.via === 'chucker') {                    // 右打ち: 電チュー入賞1回 = ST1回転（実機 ST53/70 は回転数）
+    rollPachRight(res, s, e, rng, grant, payDelta);
+    finaliseGain(res, m0, sc0);
+    if (res.win) setFxFromRes(res, rankById(res.rankId || 'bronze'));
+    for (const t of res.tele) pushTele(t.text, t.tier);
+    return P.effectMs[res.fxKey] || P.effectMs.normal;
+  }
+  // 通常時: ヘソ/プラス入賞1回 = 1回転。天井 floor は「回転」単位。
+  state.pachinko.rotation++;
+  res.floorHit = state.pachinko.rotation >= P.floor;
+  if (!res.floorHit && !(rng() < e.hitProb)) return P.effectMs.normal; // 1/33 失敗 = 静粛な外れ変動
+  state.pachinko.rotation = 0;
+  state.pachinko.totalHits++;
+  s.wins++;
+  res.win = true;
+  applyPachWin(res, e, rng, grant, payDelta);
+  finaliseGain(res, m0, sc0);
+  setFxFromRes(res, rankById(res.rankId || 'bronze'));
+  for (const t of res.tele) pushTele(t.text, t.tier);
+  return P.effectMs[res.fxKey] || P.effectMs.normal;
+}
+function tickReserves(dt) {
+  const P = CONFIG.pachinko;
+  const R = state.pachinko.reserves;
+  if (!R || !R.length) { pc.resTimer = 0; return; } // 保留なし = 次の始動で即変動開始
+  pc.resTimer -= dt * 1000;
+  while (R.length && pc.resTimer <= 0) {
+    const en = R.shift();                          // FIFO
+    pc.resTimer += runRotation(en);
+  }
+}
+
+/* ── 球の死因イベント → 保留投入（経済確定は保留消化側 runRotation）──
+   heso / plus(左) / chucker(右) = 始動 → 保留1個。
+   go / fair = 通過型 sensor（玉は消えない）。go で FAIR START カウンタを進める。
+   左打ち中の電チューは閉じており、エンジン側で跳ね返す（chucker イベント自体が出ない）。*/
+function resolvePachEvent(ev) {
+  const b = ev.ball, res = b ? b.res : null;
+  if (!res) return;
+  if (ev.type === 'go') {            // GOスルー通過 = FAIR START カウンタの目
+    if (res.mode !== 'left') return; // 右打ち(電チュー)は FAIR ルートを素通り
+    const st = state.pachinko;
+    st.fairCycle = (st.fairCycle + 1) % 5;         // 0..4 を機械的に進め、4→0 の目で仕分け
+    b.rotorRoute = (st.fairCycle === 0);           // 5の倍数目だけ回転体ルートへ確定
+    pc.pops.push({ x: ev.x, y: ev.y - 14, t: 0, text: b.rotorRoute ? 'FAIR ROTOR' : ('FAIR ' + (st.fairCycle)), color: b.rotorRoute ? '#ffd166' : 'rgba(207,228,255,.6)', size: 10 });
+    return;
+  }
+  if (ev.type === 'fair') {          // カウンター通過（視覚のみ・配分は go で確定済み）
+    if (b.rotorRoute) pc.pops.push({ x: ev.x, y: ev.y + 20, t: 0, text: '→ ROTOR', color: '#ffd166', size: 9 });
+    return;
+  }
+  if (res.mode === 'right') {
+    if (ev.type === 'chucker' || ev.type === 'in') {
+      pc.pops.push({ x: ev.x, y: Math.max(24, ev.y - 12), t: 0, text: '電チュー', color: '#4cc9f0', size: 11 });
+      pushReserve('chucker', b.fg, ev.x, ev.y);
+    }
+    return;
+  }
+  if (ev.type === 'heso' || ev.type === 'plus') pushReserve(ev.type, b.fg, ev.x, ev.y);
+  // drain / timeout = ハズレ（静粛）。始動ではないので保留にも入らない。
+}
+function snapMb() { const m = state.resources.multiball; return { bronze: m.bronze, silver: m.silver, gold: m.gold, rainbow: m.rainbow }; }
+function finaliseGain(res, m0, sc0) {
+  for (const rk of CONFIG.pachinko.ranks) { const d = state.resources.multiball[rk.id] - m0[rk.id]; if (d > 0) res.mbGain[rk.id] = (res.mbGain[rk.id] || 0) + d; }
+  res.scoreGain = state.resources.score - sc0;
+}
+function setFxFromRes(res, rk) {
+  const P = CONFIG.pachinko;
+  const parts = [];
+  for (const r of P.ranks) { const d = res.mbGain[r.id]; if (d > 0) parts.push(r.label + '×' + d); }
+  const mbText = parts.length ? '倍率玉 +' + parts.join(' ') : null;
+  pc.fx = { t: 0, dur: (P.effectMs[res.fxKey] || P.effectMs.normal) / 1000, label: res.fxLabel || 'HIT!', color: rk.color,
+    balls: res.payoutBalls || 0, rankId: rk.id, mbText: mbText, big: res.fxKey === 'big' };
+  pc.pops.push({ x: PHYS.boardW / 2, y: PC_TRAY_TOP + 26, t: 0, text: '+' + fmt(res.payoutBalls || 0) + ' 玉', color: '#ffd166', size: 15 });
+  if (mbText) pc.pops.push({ x: PHYS.boardW / 2, y: PC_TRAY_TOP + 36, t: -0.18, text: mbText, color: rk.color, size: 12 });
+}
+
+/* ── バックグラウンド(1Hz)物理進行: パチンコが前景で無い時(他タブアクティブ) ──
+   (オフライン8h = 旧 rollPachFire 確率近似 = tickPachinko。tickBackground 側で activeLayer===null に分岐) */
+function tickPachinkoPhys(ticks, r) {
+  r = r || rng;
+  if (!CONFIG.pachinko.enabled || !PC_PHYS) return;
+  const P = CONFIG.pachinko;
+  for (let i = 0; i < ticks; i++) {
+    const fires = poisson(P.launchRate, r);
+    for (let f = 0; f < fires; f++) {
+      if (PC_PHYS.balls.length >= P.maxBalls) break;
+      launchPachPhys(false);
+    }
+    tickReserves(1);                    // 保留消化（bg 1Hz でも演出時間単位で進む）
+    PC_PHYS.step(1);
+    for (const ev of PC_PHYS.events) resolvePachEvent(ev);
+    PC_PHYS.events.length = 0;
+    pc.rot += 1 * rotorOmega();
+    if (pc.fx) { pc.fx.t += 1; if (pc.fx.t >= pc.fx.dur) pc.fx = null; }
+    for (let k = pc.pops.length - 1; k >= 0; k--) { pc.pops[k].t += 1; if (pc.pops[k].t > CG.pop.life) pc.pops.splice(k, 1); }
+  }
+}
+
+/* ── フォアグラウンド(60fps)更新 ── */
+function pachinkoUpdate(dt, input) {
+  const P = CONFIG.pachinko;
+  if (!PC_PHYS) return;
+  pc.fireAccum += P.launchRate * dt;
+  while (pc.fireAccum >= 1) {
+    if (PC_PHYS.balls.length >= P.maxBalls) { pc.fireAccum = 1; break; } // 台上満杯→発射保留
+    if (!P.infiniteBalls && state.resources.smartBall < 1) { pc.fireAccum = Math.min(pc.fireAccum, 1); break; } // 玉切れ保持
+    // 右打ちで保留が満杯 = 電チューが消化しきれない。実機同様 打ち出しを止めて玉を節約する
+    // （止めないと 4.2玉/s が無駄玉になり ST の投資が実機(≈1玉/回転)から大きく外れる）
+    if (isRightSession() && (state.pachinko.reserves || []).length >= P.resMax) { pc.fireAccum = 1; break; }
+    pc.fireAccum -= 1;
+    launchPachPhys(true);
+  }
+  tickReserves(dt);                     // 保留1個=1回転。消化時間=演出時間(実機で回転の律速)
+  for (let i = pc.swings.length - 1; i >= 0; i--) { // launcher復帰(スイング後に base へ)
+    const sw = pc.swings[i]; sw.t += dt;
+    if (sw.t > sw.back) { sw.f.target = sw.f.base; pc.swings.splice(i, 1); }
+  }
+  pc.rot += dt * rotorOmega();
+  PC_PHYS.step(dt);
+  for (const ev of PC_PHYS.events) resolvePachEvent(ev);
+  PC_PHYS.events.length = 0;
+  if (pc.fx) { pc.fx.t += dt; if (pc.fx.t >= pc.fx.dur) pc.fx = null; }
+  for (let i = pc.pops.length - 1; i >= 0; i--) { pc.pops[i].t += dt; if (pc.pops[i].t > CG.pop.life) pc.pops.splice(i, 1); }
+}
+
+/* ═══════════════════════ 描画（view=見た目。部品は板JSONを直接描画）═══════════════════════ */
+/* ── 筐体内枠（実機のプラ枠）task6 A: 盤の論理サイズ 360x640 は変更せず、描画のみで枠を出す。
+   CSS 側(#boardWrap)のカプセル額縁と重ねることで、上下ラウンドした筐体の内側嵌め込みを表現する。
+   物理壁 w1..w4 は x 0..8 / 352..360 / y 0..8 / 632..640 なので、枠幅 5 は遊び field を侵食しない。
+   ★task6 退行の直接原因（実測・修正済み）: roundRectPath が内部で beginPath() を呼んでいたため、
+     外周パスが失われ fill('evenodd') が「内側の四角全体」を枠色で塗り潰していた（＝盤面が真っ暗で
+     無描画に見えた。ロジックは動く／console エラーなし）。→ パス開始は呼び出し側の責務に変更。*/
+function roundRectPath(c, x, y, w, h, rTop, rBot) {
+  c.moveTo(x + rTop, y);
+  c.lineTo(x + w - rTop, y); c.quadraticCurveTo(x + w, y, x + w, y + rTop);
+  c.lineTo(x + w, y + h - rBot); c.quadraticCurveTo(x + w, y + h, x + w - rBot, y + h);
+  c.lineTo(x + rBot, y + h); c.quadraticCurveTo(x, y + h, x, y + h - rBot);
+  c.lineTo(x, y + rTop); c.quadraticCurveTo(x, y, x + rTop, y);
+  c.closePath();
+}
+function drawPcCabinetFrame(c, W, H) {
+  // 物理轮廓と同一曲率: 弧 kTL/kTR/kBR/kBL = 中心(46,46)(314,46)(314,594)(46,594) R30 thickness8
+  //   → 枠の帯は「外側: (4,4,352,632) r34」「内側: (12,12,336,616) r26」の環。CSS 側は形を決めずに角丸だけ寄せる。
+  const oX = 4, oY = 4, oW = W - 8, oH = H - 8, oR = 34;
+  const iX = 12, iY = 12, iW = W - 24, iH = H - 24, iR = 26;
+  c.save();
+  const gr = c.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#3a4667'); gr.addColorStop(0.5, '#232c47'); gr.addColorStop(1, '#161d31');
+  c.beginPath();                             // 外周 + 内周（evenodd で額縁の環のみを塗る）
+  roundRectPath(c, oX, oY, oW, oH, oR, oR);
+  roundRectPath(c, iX, iY, iW, iH, iR, iR);
+  c.fillStyle = gr; c.fill('evenodd');
+  c.beginPath();                             // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
+  roundRectPath(c, iX - 0.5, iY - 0.5, iW + 1, iH + 1, iR, iR);
+  c.strokeStyle = 'rgba(143,160,200,0.55)'; c.lineWidth = 1; c.stroke();
+  c.beginPath();                             // 外側の艶
+  roundRectPath(c, oX - 0.5, oY - 0.5, oW + 1, oH + 1, oR, oR);
+  c.strokeStyle = 'rgba(255,255,255,0.10)'; c.stroke();
+  c.restore();
+}
+function pachinkoRender() {
+  const c = ctx;
+  if (!PC_PHYS) return;
+  c.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+  const P = CONFIG.pachinko;
+  const W = PHYS.boardW, H = PHYS.boardH;
+  const ses = state.pachinko.session;
+  const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
+  // 板背景（夜空=深夜の青紫）
+  c.fillStyle = '#161024'; c.fillRect(0, 0, W, H);
+  // 大画面(実機の上部大型LCD = 夜空帯)。釘盤より先に描く→釘盤の玉/部品が常に手前。
+  {
+    const s = CG.screen;
+    const gr = c.createLinearGradient(0, s.y, 0, s.y + s.h);
+    gr.addColorStop(0, '#0a1030'); gr.addColorStop(1, '#14244f');
+    c.fillStyle = gr; c.fillRect(s.x, s.y, s.w, s.h);
+    c.save(); c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
+    const t0 = pc.rot * 0.35;
+    for (const st of PC_STARS) { c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13)); c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill(); }
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(207,228,255,0.35)'; c.font = '700 11px sans-serif'; c.textAlign = 'right';
+    c.fillText('SAO', s.x + s.w - 8, s.y + 16);
+    c.restore();
+    c.strokeStyle = '#2a3358'; c.lineWidth = 2; c.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
+  }
+  // 釘盤帯(LCD の下の帯)の地色 + LCD との境界枠
+  {
+    const ft = CG.fieldTop != null ? CG.fieldTop : (CG.screen.y + CG.screen.h);
+    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(12, ft + 2, W - 24, PC_TRAY_TOP - ft - 4);
+    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(12.5, ft + 2.5, W - 25, PC_TRAY_TOP - ft - 5);
+    c.strokeStyle = 'rgba(125,143,191,0.35)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(12, ft + 6.5); c.lineTo(W - 12, ft + 6.5); c.stroke();   // LCD 枠との二重線
+    c.fillStyle = 'rgba(207,228,255,.45)'; c.font = '700 9px sans-serif'; c.textAlign = 'left';
+    c.fillText('釘盤', 18, ft + 14);
+  }
+  // 発射レーン(左・x=12.5..32.5)内部グロー(inSes=赤)
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(12.5, 248, 20, 390);
+  // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
+  for (const part of BOARD_PC.parts) {
+    if (part.kind === 'flipper' || part.kind === 'rotor') continue;
+    drawPcPart(c, part);
+  }
+  // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
+  for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
+  for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
+  // 道の目印（task6-B: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
+  c.font = '700 9px sans-serif'; c.textAlign = 'left';
+  c.fillStyle = 'rgba(127,212,255,.55)'; c.fillText('発射', 15, 574);
+  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 44, 232);
+  c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(34, 236); c.lineTo(52, 236); c.moveTo(48, 232); c.lineTo(52, 236); c.lineTo(48, 240); c.stroke();
+  c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
+  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 38, 598);
+  // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
+  const br = PC_PHYS.ballR;
+  for (const b of PC_PHYS.balls) {
+    const gold = (b.mode === 'right' || b.channel || b.rotorIn === 2);
+    const g = c.createRadialGradient(b.x - 2, b.y - 2, 1, b.x, b.y, Math.max(1, br));
+    if (gold) { g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#e8b934'); }
+    else { g.addColorStop(0, '#f8faff'); g.addColorStop(1, '#9aa6cc'); }
+    c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, br, 0, PC_TAU); c.fill();
+  }
+  // 出玉トレー帯+dots
+  c.fillStyle = '#0d0f1e'; c.fillRect(CG.tray.margin, PC_TRAY_TOP, W - CG.tray.margin * 2, CG.tray.bandH);
+  c.strokeStyle = '#2a3358'; c.lineWidth = 1; c.strokeRect(CG.tray.margin + 0.5, PC_TRAY_TOP + 0.5, W - CG.tray.margin * 2 + 1, CG.tray.bandH - 1);
+  c.fillStyle = 'rgba(152,160,195,.8)'; c.font = '9px sans-serif'; c.textAlign = 'left'; c.fillText('出玉', 14, PC_TRAY_TOP + 8);
+  const cap = P.renderBallCap;
+  let burst = 0;
+  if (pc.fx) burst = pc.fx.balls * (1 - easeOutQuad(clamp(pc.fx.t / pc.fx.dur, 0, 1)));
+  const totalOut = queueTotal() + burst;
+  const shown = Math.min(Math.floor(totalOut), cap);
+  const dots = CG.tray.dots, cols = dots.cols, ox = dots.ox, oy = PC_TRAY_TOP + dots.oy;
+  for (let i = 0; i < shown; i++) {
+    const yy = oy + Math.floor(i / cols) * dots.rowH;
+    if (yy > PC_TRAY_TOP + dots.maxRow) break;
+    c.fillStyle = pc.fx ? '#ffd166' : '#c9d2ea'; c.beginPath(); c.arc(ox + (i % cols) * dots.dx, yy, dots.r, 0, PC_TAU); c.fill();
+  }
+  if (totalOut > cap) {
+    c.fillStyle = 'rgba(13,15,30,.88)'; c.fillRect(W / 2 - 52, PC_TRAY_TOP + 8, 104, 22);
+    c.fillStyle = '#eef1fb'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.fillText('×' + fmt(totalOut), W / 2, PC_TRAY_TOP + 23);
+  }
+  // 当たり演出 fx(板中央オーバーレイ。タップでスキップ)
+  if (pc.fx) {
+    const f = pc.fx, e = clamp(f.t / f.dur, 0, 1);
+    c.fillStyle = 'rgba(5,7,15,' + (0.25 + 0.2 * (1 - e)).toFixed(3) + ')'; c.fillRect(0, 0, W, H);
+    const pulse = 1 + 0.06 * Math.sin(f.t * 20);
+    c.fillStyle = f.color || '#ffd166'; c.font = '900 ' + Math.round((f.big ? 44 : 34) * pulse) + 'px sans-serif'; c.textAlign = 'center';
+    c.fillText(f.label || 'HIT!', W / 2, 262);
+    c.fillStyle = '#ffffff'; c.font = 'bold 16px sans-serif'; c.fillText('+' + fmt(f.balls || 0) + ' 玉', W / 2, 290);
+    if (f.mbText) { c.fillStyle = f.color || '#b28dff'; c.font = 'bold 13px sans-serif'; c.fillText(f.mbText, W / 2, 312); }
+    c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(W / 2 - 60, 330, 120, 4);
+    c.fillStyle = f.color || '#ffd166'; c.fillRect(W / 2 - 60, 330, 120 * (1 - e), 4);
+    c.fillStyle = 'rgba(238,241,251,.55)'; c.font = '10px sans-serif'; c.fillText('タップでスキップ', W / 2, 348);
+  }
+  // セッション帯(上部)
+  {
+    c.fillStyle = inSes ? (ses.mode === 'wou' ? 'rgba(178,141,255,0.14)' : 'rgba(255,209,102,0.12)') : 'rgba(90,100,140,0.10)';
+    c.fillRect(10, 6, W - 20, 32);
+    if (inSes) {
+      c.fillStyle = ses.mode === 'wou' ? '#b28dff' : '#ffd166'; c.font = '900 20px sans-serif'; c.textAlign = 'center';
+      c.fillText(ses.mode === 'wou' ? 'W O U' : 'SWORD RUSH', W / 2, 22);
+      c.font = 'bold 11px sans-serif'; c.fillStyle = 'rgba(238,241,251,.85)';
+      c.fillText('ST ' + ses.st + '  当選 ' + ses.wins, W / 2, 34);
+    } else {
+      c.fillStyle = 'rgba(152,160,195,.6)'; c.font = 'bold 10px sans-serif'; c.textAlign = 'left'; c.fillText('通常', 16, 22);
+    }
+  }
+  // 玉切れ表示（infiniteBalls デバッグ中は出さない）
+  if (!P.infiniteBalls && state.resources.smartBall < 1) {
+    c.fillStyle = '#ef476f'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+    c.fillText('玉切れ（補充中…）', W * 0.25, 110);
+  }
+  // ポップ
+  for (const p of pc.pops) {
+    c.globalAlpha = clamp(1 - p.t / CG.pop.life, 0, 1);
+    c.fillStyle = p.color; c.font = 'bold ' + (p.size || 13) + 'px sans-serif'; c.textAlign = 'center';
+    c.fillText(p.text, p.x, p.y - Math.max(0, p.t) * CG.pop.rise);
+    c.globalAlpha = 1;
+  }
+  drawPcCabinetFrame(c, W, H);   // 筐体内枠（最前面。物理 field は侵食しない）
+}
+
+/* ── 板部品描画(kind 別・view=見た目) ── */
+function drawPcPart(c, part) {
+  const v = part.visual || {}, ph = part.physics || {};
+  c.save();
+  c.globalAlpha = v.opacity != null ? v.opacity : 1;
+  if (part.kind === 'peg' || (part.kind === 'bumper' && ph.shape !== 'rect')) {
+    const r = ph.radius != null ? ph.radius : (part.w / 2);
+    c.fillStyle = v.fill || '#8a6a1d'; c.beginPath(); c.arc(part.x, part.y, r, 0, PC_TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(part.x - r * 0.3, part.y - r * 0.3, r * 0.4, 0, PC_TAU); c.fill();
+  } else if (part.kind === 'wall') {
+    c.translate(part.x, part.y); c.rotate((part.rot || 0) * PC_D2R);
+    c.fillStyle = v.fill || '#454f6b'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
+    if (v.stroke) { c.strokeStyle = v.stroke; c.lineWidth = v.lineWidth || 1; c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h); }
+  } else if (part.kind === 'curve' || ph.shape === 'arc') {
+    const R = ph.radius != null ? ph.radius : Math.min(part.w, part.h) / 2;
+    const t = ph.thickness != null ? ph.thickness : 5;
+    const a0 = (ph.a0 != null ? ph.a0 : 0) * PC_D2R, a1 = (ph.a1 != null ? ph.a1 : 360) * PC_D2R;
+    const rot = (part.rot || 0) * PC_D2R;
+    const span = (((a1 - a0) % PC_TAU) + PC_TAU) % PC_TAU || PC_TAU;
+    c.strokeStyle = v.stroke || '#7fd4ff'; c.lineWidth = t; c.lineCap = 'round';
+    c.beginPath();
+    const N = Math.max(10, Math.round(span / 0.05));
+    for (let i = 0; i <= N; i++) { const phi = a0 + rot + span * (i / N); const x = part.x + R * Math.sin(phi), y = part.y - R * Math.cos(phi); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+  } else if (part.kind === 'plus' || part.kind === 'mouth' || part.kind === 'hole') {
+    c.translate(part.x, part.y); c.rotate((part.rot || 0) * PC_D2R);
+    if (ph.passthrough) {
+      // 通過型 sensor（GOスルー / FAIR STARTカウンター）= 塞がずに「口」として開く。
+      // 塗り潰さない + 明るい破線枠 + 外側ラベル で釘盤の壁钉と区別する。
+      c.setLineDash([4, 3]); c.strokeStyle = v.stroke || '#7fd4ff'; c.lineWidth = 2;
+      c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h);
+      c.setLineDash([]);
+      c.fillStyle = v.stroke || '#7fd4ff';
+      c.fillRect(-part.w / 2, -part.h / 2, 6, 3); c.fillRect(part.w / 2 - 6, -part.h / 2, 6, 3); // 口の上下バイト
+      c.fillRect(-part.w / 2, part.h / 2 - 3, 6, 3); c.fillRect(part.w / 2 - 6, part.h / 2 - 3, 6, 3);
+      c.font = '700 8px sans-serif'; c.textAlign = 'center';
+      c.fillText(v.label || '', 0, -part.h / 2 - 4);
+    } else {
+      c.fillStyle = v.fill || 'rgba(80,220,120,0.3)'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
+      if (v.stroke) { c.strokeStyle = v.stroke; c.lineWidth = v.lineWidth || 1; c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h); }
+      if (v.label) { c.fillStyle = v.stroke || 'rgba(238,241,251,.7)'; c.font = '7px sans-serif'; c.textAlign = 'center'; c.fillText(v.label, 0, -part.h / 2 - 3); }
+    }
+  } else {
+    c.translate(part.x, part.y); c.rotate((part.rot || 0) * PC_D2R);
+    c.fillStyle = v.fill || 'rgba(255,255,255,0.1)'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
+  }
+  c.restore();
+}
+function drawPcFlipper(c, f) {
+  const part = BOARD_PC.parts.find(function (p) { return p.id === f.tag; });
+  const v = part && part.visual ? part.visual : {};
+  c.save();
+  c.globalAlpha = v.opacity != null ? v.opacity : 1;
+  c.translate(f.hx, f.hy); c.rotate(f.ang);
+  c.fillStyle = v.fill || 'rgba(255,143,90,0.9)'; c.fillRect(0, -f.wid / 2, f.len, f.wid);
+  if (v.stroke) { c.strokeStyle = v.stroke; c.lineWidth = v.lineWidth || 1; c.strokeRect(0, -f.wid / 2, f.len, f.wid); }
+  c.fillStyle = '#a34d24'; c.beginPath(); c.arc(0, 0, Math.max(2, f.wid * 0.4), 0, PC_TAU); c.fill(); // ヒンジ
+  c.restore();
+}
+function drawPcRotor(c, r, visRot) {
+  const part = BOARD_PC.parts.find(function (p) { return p.id === r.tag; });
+  const v = part && part.visual ? part.visual : {};
+  const rx = r.rx, ry = r.ry;
+  c.save(); c.globalAlpha = v.opacity != null ? v.opacity : 1;
+  c.save(); c.translate(r.x, r.y); c.rotate(visRot); c.scale(1, ry / rx);
+  // 穴輪として描く: 円盤を塗り潰さない（中身の詰まった茶色い円盤に見えた対策）。
+  // 薄い下地 + 太いリム + 内周 + ハブだけ。穴はこの後 bg 色で抜く。
+  c.fillStyle = 'rgba(255,180,60,0.08)'; c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.fill();
+  c.strokeStyle = v.stroke || '#ffb43c'; c.lineWidth = (v.lineWidth || 2) + 3;
+  c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.stroke();
+  c.lineWidth = 1; c.strokeStyle = 'rgba(255,180,60,0.55)';
+  c.beginPath(); c.arc(0, 0, rx * r.holeDist - (r.holeR != null ? r.holeR : 6), 0, PC_TAU); c.stroke();
+  c.beginPath(); c.arc(0, 0, rx * r.holeDist + (r.holeR != null ? r.holeR : 6), 0, PC_TAU); c.stroke();
+  c.fillStyle = 'rgba(12,16,38,0.9)'; c.beginPath(); c.arc(0, 0, 9, 0, PC_TAU); c.fill();
+  c.strokeStyle = 'rgba(255,180,60,0.7)'; c.beginPath(); c.arc(0, 0, 9, 0, PC_TAU); c.stroke();
+  c.restore();
+  const cr = Math.cos(visRot), sr = Math.sin(visRot);
+  const hr = r.holeR != null ? r.holeR : 4;      // 穴の実半径(板JSON holeR)。等間隔・等寸の穴輪
+  for (let i = 0; i < r.holes; i++) {
+    const th = i * PC_TAU / r.holes;
+    const lx = Math.cos(th) * rx * r.holeDist, ly = Math.sin(th) * ry * r.holeDist;
+    const sx = r.x + lx * cr - ly * sr, sy = r.y + lx * sr + ly * cr;
+    const isStart = r.orange.indexOf(i) >= 0;
+    c.fillStyle = isStart ? 'rgba(255,209,102,0.85)' : '#161024';   // 穴は bg 色で「抜く」
+    c.beginPath(); c.arc(sx, sy, hr * 0.6, 0, PC_TAU); c.fill();
+    c.strokeStyle = isStart ? '#ffb43c' : 'rgba(255,180,60,0.5)'; c.lineWidth = isStart ? 1.5 : 1;
+    c.beginPath(); c.arc(sx, sy, hr * 0.6, 0, PC_TAU); c.stroke();
+    if (isStart) { c.strokeStyle = '#ffb43c'; c.lineWidth = 1; c.beginPath(); c.arc(sx, sy, hr, 0, PC_TAU); c.stroke(); }
+  }
+  c.restore();
+  if (v.label) { c.fillStyle = 'rgba(207,228,255,.4)'; c.font = '8px sans-serif'; c.textAlign = 'center'; c.fillText(v.label, r.x, r.y + ry + 12); }
+}
+function easeOutQuad(t) { return t * (2 - t); }
+
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑥-c ピンボール層（task3: 自作物理 + 手動フリッパー + 残機）
+   資源: 倍率玉(残機) → 1玉=1プレイ → スコア。
+   - 手動フリッパーのみ（spec: オートフリッパー非実装）。input を関数引数
+     として受け、将来 CONFIG.pinball.autoFlipper を差し込める構造。
+   - スコア = Σ生pts × (baseScorePerBall/rawExpect) × mult（発射時サンプリング）。
+     rawExpect はキャリブレーションノブ（「無フリッパー」プレイの期待生pts実測値）。
+   - 倍率は足し算係数の積: (1+ストックボーナス)×(1+強化) → spec「足し算基本」に両立。
+   ════════════════════════════════════════════════════════════════ */
+const D2R = Math.PI / 180;
+const PG = CONFIG.pinball.geo;
+let PB_CHANNEL = PG.channel;
+let PB_ENTER_Y = PG.enterY;              // launching中に下向き通過 → メインフィールド
+let PB_POCKET_Y = PG.pocket.y;           // ギャター線（これより下でポケット外 = 失玉）
+let PB_POCKET_X0 = PG.pocket.x0, PB_POCKET_X1 = PG.pocket.x1;
+let PB_POCKET_CD = PG.pocket.centerDepth; // 中央ドレインの描画奥行き（見た目）
+let PB_DRAIN_Y = PHYS.boardH + PG.drainY; // 中央ドレイン（画面外へ落下）
+let FLIP_LEN = PG.flip.len, FLIP_R = PG.flip.r;
+
+// 釘（スマボと同アルゴリズム）。チャネル内釘は装飾（非衝突: チャネル壁で完全封じ込め）
+const PEGS_PB = [];
+function buildPegsPb() {
+  const g = PG.pegs;
+  PEGS_PB.length = 0;
+  for (let i = 0; i < g.rows.length; i++) {
+    const off = (i % 2) * g.offset;
+    for (let j = 0; j < g.cols; j++) {
+      const x = g.x0 + j * g.spacing + off;
+      if (x > g.margin && x < PHYS.boardW - g.margin) PEGS_PB.push({ x: x, y: g.rows[i] });
+    }
+  }
+}
+// 得点対象（CONFIG参照=ライブ反映）
+let PB_GATES = PG.gates;   // r=gate.sensor センサー。中央=発射時に必ず通過
+let PB_SLINGS = PG.slings;
+// 壁（線分）: 発射チャネル（常時有効=フィールド玉のチャネル再突入も封じ込め）+ ドレイン内側ガイド
+function buildPbSegs() {
+  return [
+    { x0: PB_CHANNEL.x0, y0: PB_CHANNEL.top, x1: PB_CHANNEL.x0, y1: PB_CHANNEL.bottom },
+    { x0: PB_CHANNEL.x1, y0: PB_CHANNEL.top, x1: PB_CHANNEL.x1, y1: PB_CHANNEL.bottom },
+  ];
+}
+let PB_SEGS_CHANNEL = buildPbSegs();
+
+// フリッパー（画面座標 y下向き・実ピンボール風のV字）:
+// rest 30°/150°（下向き内側）でチップが中央(180,578)で対面 → 玉は中央に落ちてVに載る
+// active -14°/194°（上向き）でチップが交差 → クリンプ&打ち上げ。スイング44°≒0.06秒
+function makeFlippers() {
+  return PG.flip.flippers.map(function (f) {
+    return { piv: { x: f.x, y: f.y }, rest: f.rest * D2R, active: f.active * D2R, ang: f.rest * D2R, omega: 0, held: false };
+  });
+}
+let flippers = makeFlippers();
+// CONFIGから再同期（保持中のフリッパーは角度を保持し、非保持はrestにリセット）
+function syncFlippers() {
+  const src = PG.flip.flippers;
+  if (src.length !== flippers.length) { flippers = makeFlippers(); return; }
+  for (let i = 0; i < flippers.length; i++) {
+    const f = flippers[i], s = src[i];
+    f.piv.x = s.x; f.piv.y = s.y;
+    f.rest = s.rest * D2R; f.active = s.active * D2R;
+    if (!f.held) f.ang = f.rest;
+  }
+}
+
+/* 非永続の台上状態（セーブ構造は変更しない） */
+const pb = {
+  ball: null,           // 現在の玉
+  selectedRank: 'bronze',
+  saverOn: true,        // ボールセーバー ON/OFF
+  fx: null,             // プレイ終了演出 { t, dur, label, color, score, mult }
+  pops: [],
+  fireAnim: 0,
+  lastRaw: 0, lastScore: 0, // 直前プレイ（キャリブレーション・デバッグ用）
+};
+
+/* 線分 vs 円: closest-point pushout（band = 玉半径 + 壁半厚1） */
+function segCollide(b, s, band) {
+  const ex = s.x1 - s.x0, ey = s.y1 - s.y0;
+  const L2 = ex * ex + ey * ey;
+  if (L2 < 1e-9) return;
+  let t = ((b.x - s.x0) * ex + (b.y - s.y0) * ey) / L2;
+  t = clamp(t, 0, 1);
+  const cx = s.x0 + ex * t, cy = s.y0 + ey * t;
+  const dx = b.x - cx, dy = b.y - cy;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= band * band || d2 < 1e-9) return;
+  const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+  b.x = cx + nx * band; b.y = cy + ny * band;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) {
+    b.vx -= (1 + PHYS.wallRest) * vn * nx;
+    b.vy -= (1 + PHYS.wallRest) * vn * ny;
+  }
+}
+
+/* 得点（命中時に即時 bank: 使用可能+生涯+プレイ集計） */
+function addPbScore(pts, x, y) {
+  const cur = state.pinball.current;
+  if (!cur || pts <= 0) return;
+  const Pb = CONFIG.pinball;
+  const gain = pts * (Pb.baseScorePerBall / Pb.rawExpect) * cur.mult;
+  state.resources.score += gain;
+  state.resources.totalScore += gain;
+  cur.score += gain;
+  cur.raw += pts;
+  pb.pops.push({ x: clamp(x, PG.pop.clamp, PHYS.boardW - PG.pop.clamp), y: y, t: 0, text: '+' + fmt(gain), color: '#ffd166', size: 11 });
+}
+function endPlay() {
+  const cur = state.pinball.current;
+  if (!cur) { pb.ball = null; return; }
+  const rank = rankById(cur.rankId);
+  pb.fx = { t: 0, dur: PG.endFx, label: rank.label, color: rank.color, score: cur.score, mult: cur.mult };
+  pb.lastRaw = cur.raw;
+  pb.lastScore = cur.score;
+  state.pinball.current = null;
+  pb.ball = null;
+}
+function launchPinball() {
+  if (activeLayer !== 'pinball' || pb.ball) return;
+  const m = state.resources.multiball;
+  let rankId = m[pb.selectedRank] > 0 ? pb.selectedRank : null;
+  if (!rankId) for (const r of CONFIG.pachinko.ranks) if (m[r.id] > 0) { rankId = r.id; break; }
+  if (!rankId) { toast('残機なし（パチンコで稼げます）'); return; }
+  const Pb = CONFIG.pinball;
+  const mult = getPinballMult(totalMultiball()); // 消費前のストックで倍率をサンプリング
+  m[rankId]--;
+  state.pinball.plays++;
+  state.pinball.current = { rankId: rankId, mult: mult, score: 0, raw: 0 };
+  const sx = (PB_CHANNEL.x0 + PB_CHANNEL.x1) / 2;
+  pb.ball = {
+    x: sx, y: PB_CHANNEL.bottom + PG.launch.yOff, px: sx, py: PB_CHANNEL.bottom + PG.launch.yOff,
+    vx: (rng() * 2 - 1) * PG.launch.vx, vy: -(PG.launch.vy + rng() * PG.launch.vyVar),
+    launching: true, t: 0, life: 0, stall: 0, onFlipperUp: false,
+    saverT: (Pb.ballSaver.enabled && pb.saverOn) ? Pb.ballSaver.durationSec : 0,
+    saverUsed: false,
+    pegCds: new Array(PEGS_PB.length).fill(-1e9),
+    gateCds: new Array(PB_GATES.length).fill(-1e9),
+    slingCds: new Array(PB_SLINGS.length).fill(-1e9),
+  };
+  pb.fireAnim = 1;
+}
+
+function stepPbBall(b, h, input) {
+  const Pb = CONFIG.pinball;
+  b.px = b.x; b.py = b.y;
+  b.vy += PHYS.gravity * h;
+  const drag = Math.pow(PG.airDrag, h * PHYS.dragRefFps);
+  b.vx *= drag; b.vy *= drag;
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp > PG.maxSpeed) { const s = PG.maxSpeed / sp; b.vx *= s; b.vy *= s; }
+  b.x += b.vx * h; b.y += b.vy * h;
+  // フリッパー（角度+角速度）
+  for (let i = 0; i < flippers.length; i++) {
+    const f = flippers[i];
+    f.held = i === 0 ? !!input.left : !!input.right;
+    const step = clamp((f.held ? f.active : f.rest) - f.ang, -Pb.flipSpeed * h, Pb.flipSpeed * h);
+    f.omega = step / h;
+    f.ang += step;
+  }
+  b.onFlipperUp = false;
+  // 一般境界（天板 y=35 / 左右壁）
+  if (b.y < PG.top.y) { b.y = PG.top.y; b.vy = Math.abs(b.vy) * PG.top.rest; b.vx *= PG.top.vxDamp; }
+  if (b.x < PHYS.ballR) { b.x = PHYS.ballR; b.vx = Math.abs(b.vx) * PHYS.wallRest; }
+  if (b.x > PHYS.boardW - PHYS.ballR) { b.x = PHYS.boardW - PHYS.ballR; b.vx = -Math.abs(b.vx) * PHYS.wallRest; }
+  // 発射チャネル壁（常時有効）
+  for (const s of PB_SEGS_CHANNEL) segCollide(b, s, PHYS.ballR + 1);
+  // 発射フェーズ: 入口判定のみ（フィールド物体は非適用）
+  if (b.launching) {
+    if (b.y > PB_ENTER_Y && b.vy > 0 && b.x > PB_CHANNEL.x0 - PG.enterPad && b.x < PB_CHANNEL.x1 + PG.enterPad) b.launching = false;
+    b.t += h; b.life += h;
+    if (b.life > Pb.playMaxLifeSec) endPlay();
+    return;
+  }
+  // 釘（チャネル内釘=装飾・スキップ）
+  for (let i = 0; i < PEGS_PB.length; i++) {
+    const p = PEGS_PB[i];
+    if (p.x > PB_CHANNEL.x0 && p.x < PB_CHANNEL.x1) continue;
+    const dx = b.x - p.x, dy = b.y - p.y;
+    const rr = PHYS.ballR + PHYS.pegR, d2 = dx * dx + dy * dy;
+    if (d2 < rr * rr && d2 > 1e-6) {
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      b.x = p.x + nx * rr; b.y = p.y + ny * rr;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) {
+        b.vx -= (1 + PHYS.pegRest) * vn * nx;
+        b.vy -= (1 + PHYS.pegRest) * vn * ny;
+        b.vx += (rng() * 2 - 1) * PG.pegJitter;
+      }
+      if (b.t - b.pegCds[i] > PG.pegCd) { b.pegCds[i] = b.t; addPbScore(Pb.perPeg, b.x, b.y); }
+    }
+  }
+  // ゲート（センサー=非固体。入賞=得点のみ）
+  for (let i = 0; i < PB_GATES.length; i++) {
+    const g = PB_GATES[i];
+    const dx = b.x - g.x, dy = b.y - g.y;
+    if (dx * dx + dy * dy < (PHYS.ballR + PG.gate.sensor) * (PHYS.ballR + PG.gate.sensor) && b.t - b.gateCds[i] > PG.gate.cd) {
+      b.gateCds[i] = b.t;
+      addPbScore(Pb.perGate, g.x, g.y);
+    }
+  }
+  // スリング（バムパ式: pushout + 中心側へブースト + 得点）
+  for (let i = 0; i < PB_SLINGS.length; i++) {
+    const s = PB_SLINGS[i];
+    const dx = b.x - s.x, dy = b.y - s.y;
+    const rr = PHYS.ballR + s.r, d2 = dx * dx + dy * dy;
+    if (d2 < rr * rr && d2 > 1e-6) {
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      b.x = s.x + nx * rr; b.y = s.y + ny * rr;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) { b.vx -= PG.sling.rest * vn * nx; b.vy -= PG.sling.rest * vn * ny; }
+      if (b.t - b.slingCds[i] > PG.sling.cd) {
+        b.slingCds[i] = b.t;
+        b.vx += nx * PG.sling.boost; b.vy += ny * PG.sling.boost;
+        addPbScore(Pb.perSling, b.x, b.y);
+      }
+    }
+  }
+  // フリッパー（capsule: 最近点 pushout + 表面速度インパルス）
+  for (const f of flippers) {
+    const tx = f.piv.x + FLIP_LEN * Math.cos(f.ang);
+    const ty = f.piv.y + FLIP_LEN * Math.sin(f.ang);
+    const ex = tx - f.piv.x, ey = ty - f.piv.y;
+    const L2 = ex * ex + ey * ey;
+    let t = L2 > 1e-9 ? ((b.x - f.piv.x) * ex + (b.y - f.piv.y) * ey) / L2 : 0;
+    t = clamp(t, 0, 1);
+    const cx = f.piv.x + ex * t, cy = f.piv.y + ey * t;
+    const dx = b.x - cx, dy = b.y - cy;
+    const rr = FLIP_R + PHYS.ballR, d2 = dx * dx + dy * dy;
+    if (d2 < rr * rr && d2 > 1e-6) {
+      const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      b.x = cx + nx * rr; b.y = cy + ny * rr;
+      if (ny < -PG.flip.upThresh) b.onFlipperUp = true; // フリッパーが玉を支えている（ポケット判定の例外）
+      const rx = cx - f.piv.x, ry = cy - f.piv.y;
+      const vsx = -f.omega * ry, vsy = f.omega * rx;
+      const rvx = b.vx - vsx, rvy = b.vy - vsy;
+      const vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        const j = -(1 + PG.flip.restitution) * vn;
+        b.vx = vsx + rvx + j * nx;
+        b.vy = vsy + rvy + j * ny;
+      }
+    }
+  }
+  // セーバーカウントダウン
+  if (b.saverT > 0) b.saverT -= h;
+  // 失玉: ギャター（セーバーで一度だけ回収）/ 中央ドレイン
+  if (b.y > PB_POCKET_Y && (b.x < PB_POCKET_X0 || b.x > PB_POCKET_X1)) {
+    if (!b.onFlipperUp) {
+      if (b.saverT > 0 && !b.saverUsed) {
+        b.saverUsed = true;
+        b.y = PB_POCKET_Y - 1;
+        b.vy = -(Math.abs(b.vy) * PG.saverKick.vyK + PG.saverKick.vyAdd);
+        b.vx = (b.x < PHYS.boardW / 2 ? 1 : -1) * (Math.abs(b.vx) * PG.saverKick.vxK + PG.saverKick.vxAdd);
+        addPbScore(Pb.perSaver, b.x, b.y);
+      } else {
+        endPlay(); return;
+      }
+    }
+  }
+  if (b.y > PB_DRAIN_Y) { endPlay(); return; }
+  // 滞留対策（フィールド域で低速2秒 → ランダムキック）
+  const sp2 = Math.hypot(b.vx, b.vy);
+  if (b.y > PG.stall.yBelow && b.y < PG.stall.yAbove && sp2 < PG.stall.speedBelow) b.stall += h; else b.stall = 0;
+  if (b.stall > PG.stall.after) { b.stall = 0; b.vx += (rng() < 0.5 ? -1 : 1) * (PG.stall.kickVx + rng() * PG.stall.kickVxVar); b.vy -= PG.stall.kickVy + rng() * PG.stall.kickVyVar; }
+  b.t += h; b.life += h;
+  if (b.life > Pb.playMaxLifeSec) endPlay();
+}
+
+function pinballStep(dt, input) {
+  if (pb.ball) {
+    const steps = Math.min(PHYS.maxSubSteps, Math.max(1, Math.ceil(dt / PHYS.subStep)));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      if (!pb.ball) break;
+      stepPbBall(pb.ball, h, input);
+    }
+  }
+  if (pb.fx) { pb.fx.t += dt; if (pb.fx.t >= pb.fx.dur) pb.fx = null; }
+  for (let i = pb.pops.length - 1; i >= 0; i--) {
+    pb.pops[i].t += dt;
+    if (pb.pops[i].t > PG.pop.life) pb.pops.splice(i, 1);
+  }
+  if (pb.fireAnim > 0) pb.fireAnim = Math.max(0, pb.fireAnim - dt * 3);
+}
+
+function pinballRender() {
+  const c = ctx;
+  c.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+  // 台（スマボ青・パチ紫 と差別化する緑系）
+  c.fillStyle = '#0e1a24';
+  c.fillRect(0, 0, PHYS.boardW, PHYS.boardH);
+  c.fillStyle = '#16283a';
+  c.fillRect(10, 8, PHYS.boardW - 20, 8);
+  // 発射チャネル + プランジャー
+  c.fillStyle = 'rgba(76,201,240,0.05)';
+  c.fillRect(PB_CHANNEL.x0, PB_CHANNEL.top, PB_CHANNEL.x1 - PB_CHANNEL.x0, PB_CHANNEL.bottom - PB_CHANNEL.top);
+  c.strokeStyle = '#39506e'; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(PB_CHANNEL.x0, PB_CHANNEL.top); c.lineTo(PB_CHANNEL.x0, PB_CHANNEL.bottom);
+  c.moveTo(PB_CHANNEL.x1, PB_CHANNEL.top); c.lineTo(PB_CHANNEL.x1, PB_CHANNEL.bottom);
+  c.stroke();
+  const pl = pb.fireAnim;
+  c.fillStyle = pl > 0 ? '#ffd166' : '#8a7228';
+  c.fillRect(PB_CHANNEL.x0 + 2, PB_CHANNEL.bottom + 6 + (1 - pl) * 8, PB_CHANNEL.x1 - PB_CHANNEL.x0 - 4, 8);
+  // ギャター（ポケット）+ 中央ドレイン
+  const saverReady = pb.ball && pb.ball.saverT > 0 && !pb.ball.saverUsed;
+  c.fillStyle = '#070b12';
+  c.fillRect(0, PB_POCKET_Y, PB_POCKET_X0, PHYS.boardH - PB_POCKET_Y);
+  c.fillRect(PB_POCKET_X1, PB_POCKET_Y, PHYS.boardW - PB_POCKET_X1, PHYS.boardH - PB_POCKET_Y);
+  c.fillRect(PB_POCKET_X0, PB_POCKET_Y, PB_POCKET_X1 - PB_POCKET_X0, PHYS.boardH - PB_POCKET_Y - PB_POCKET_CD);
+  c.strokeStyle = saverReady ? '#06d6a0' : '#33202f';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(PB_POCKET_X0, PB_POCKET_Y); c.lineTo(PB_POCKET_X0, PHYS.boardH);
+  c.moveTo(PB_POCKET_X1, PB_POCKET_Y); c.lineTo(PB_POCKET_X1, PHYS.boardH);
+  c.stroke();
+  // 釘
+  for (const p of PEGS_PB) {
+    const inLane = p.x > PB_CHANNEL.x0 && p.x < PB_CHANNEL.x1;
+    c.fillStyle = inLane ? '#31445c' : '#3d5a4a';
+    c.beginPath(); c.arc(p.x, p.y, PHYS.pegR, 0, 7); c.fill();
+    c.fillStyle = inLane ? '#46617e' : '#5d8a6e';
+    c.beginPath(); c.arc(p.x - 2, p.y - 2, PHYS.pegR * 0.45, 0, 7); c.fill();
+  }
+  // ゲート（センサーリング）
+  for (const g of PB_GATES) {
+    c.fillStyle = 'rgba(201,168,76,.22)';
+    c.beginPath(); c.arc(g.x, g.y, PG.gate.sensor, 0, 7); c.fill();
+    c.strokeStyle = '#c9a84c'; c.lineWidth = 2;
+    c.beginPath(); c.arc(g.x, g.y, PG.gate.sensor, 0, 7); c.stroke();
+  }
+  // スリング（バムパ式）
+  for (const s of PB_SLINGS) {
+    c.fillStyle = '#57203a';
+    c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
+    c.strokeStyle = '#a03a58'; c.lineWidth = 3;
+    c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.stroke();
+    c.fillStyle = '#e0708f';
+    c.beginPath(); c.arc(s.x, s.y, 6, 0, 7); c.fill();
+  }
+  // フリッパー
+  for (const f of flippers) {
+    const tx = f.piv.x + FLIP_LEN * Math.cos(f.ang);
+    const ty = f.piv.y + FLIP_LEN * Math.sin(f.ang);
+    c.strokeStyle = f.held ? '#ffe08a' : '#c9a84c';
+    c.lineWidth = FLIP_R * 2; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(f.piv.x, f.piv.y); c.lineTo(tx, ty); c.stroke();
+    c.fillStyle = '#8a7228';
+    c.beginPath(); c.arc(f.piv.x, f.piv.y, 5, 0, 7); c.fill();
+  }
+  c.lineCap = 'butt';
+  // 玉（ランク色）
+  if (pb.ball) {
+    const rank = state.pinball.current ? rankById(state.pinball.current.rankId) : CONFIG.pachinko.ranks[0];
+    const b = pb.ball;
+    const grad = c.createRadialGradient(b.x - 3, b.y - 3, 1, b.x, b.y, PHYS.ballR);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(1, rank.color);
+    c.fillStyle = grad;
+    c.beginPath(); c.arc(b.x, b.y, PHYS.ballR, 0, 7); c.fill();
+  }
+  // HUD
+  const m = state.resources.multiball;
+  const parts = [];
+  for (const r of CONFIG.pachinko.ranks) parts.push(r.label + '×' + m[r.id]);
+  c.fillStyle = 'rgba(152,160,195,.9)';
+  c.font = '10px sans-serif'; c.textAlign = 'left';
+  c.fillText('残機 ' + parts.join('  '), 14, 52);
+  c.fillText('ボーナス ×' + getPinballMult(totalMultiball()).toFixed(2), 14, 66);
+  const cur = state.pinball.current;
+  if (cur && pb.ball) {
+    c.fillStyle = '#ffd166'; c.font = 'bold 18px sans-serif'; c.textAlign = 'center';
+    c.fillText(fmt(cur.score) + ' pt', PHYS.boardW / 2, 56);
+    if (pb.ball.saverT > 0 && !pb.ball.saverUsed) {
+      c.fillStyle = '#06d6a0'; c.font = '10px sans-serif';
+      c.fillText('セーバー ' + pb.ball.saverT.toFixed(1) + 's', PHYS.boardW / 2, PB_POCKET_Y - 8);
+    }
+  } else if (!pb.fx) {
+    c.fillStyle = totalMultiball() > 0 ? 'rgba(238,241,251,.75)' : 'rgba(152,160,195,.55)';
+    c.font = 'bold 13px sans-serif'; c.textAlign = 'center';
+    c.fillText(totalMultiball() > 0 ? '中央タップで発射' : '残機なし（パチンコで稼げます）', PHYS.boardW / 2, 240);
+  }
+  // ポップ
+  for (const p of pb.pops) {
+    c.globalAlpha = clamp(1 - p.t / PG.pop.life, 0, 1);
+    c.fillStyle = p.color || '#ffd166';
+    c.font = 'bold ' + (p.size || 12) + 'px sans-serif';
+    c.textAlign = 'center';
+    c.fillText(p.text, p.x, p.y - p.t * PG.pop.rise);
+    c.globalAlpha = 1;
+  }
+  // プレイ終了演出（1.4秒・短め）
+  if (pb.fx) {
+    const f = pb.fx;
+    const e = clamp(f.t / f.dur, 0, 1);
+    c.globalAlpha = e > 0.75 ? (1 - e) / 0.25 : 1;
+    c.fillStyle = 'rgba(8,12,22,.94)';
+    c.fillRect(PHYS.boardW / 2 - 112, 236, 224, 116);
+    c.strokeStyle = f.color; c.lineWidth = 2;
+    c.strokeRect(PHYS.boardW / 2 - 112, 236, 224, 116);
+    c.textAlign = 'center';
+    c.fillStyle = f.color; c.font = 'bold 15px sans-serif';
+    c.fillText(f.label + '玉 プレイ終了', PHYS.boardW / 2, 264);
+    c.fillStyle = '#eef1fb'; c.font = '900 30px sans-serif';
+    c.fillText('+' + fmt(f.score) + ' pt', PHYS.boardW / 2, 302);
+    c.fillStyle = '#98a0c3'; c.font = '11px sans-serif';
+    c.fillText('倍率 ×' + f.mult.toFixed(2), PHYS.boardW / 2, 330);
+    c.globalAlpha = 1;
+  }
+}
+
+/* 操作パネル（ランク選択 + セーバー） */
+function buildPbPanel() {
+  const row = document.getElementById('pbRankRow');
+  if (row) {
+    row.innerHTML = '';
+    for (const r of CONFIG.pachinko.ranks) {
+      const btn = document.createElement('button');
+      btn.id = 'pbRank-' + r.id;
+      (function (id) { btn.addEventListener('click', function () { pb.selectedRank = id; updatePbPanel(); }); })(r.id);
+      row.appendChild(btn);
+    }
+  }
+  const sv = document.getElementById('pbSaverBtn');
+  if (sv) sv.addEventListener('click', function () { pb.saverOn = !pb.saverOn; updatePbPanel(); });
+}
+function updatePbPanel() {
+  const row = document.getElementById('pbRankRow');
+  if (row) {
+    const m = state.resources.multiball;
+    for (const r of CONFIG.pachinko.ranks) {
+      const btn = document.getElementById('pbRank-' + r.id);
+      if (!btn) continue;
+      const n = m[r.id];
+      btn.textContent = r.label + '×' + n + ' (×' + r.mult + ')';
+      btn.disabled = n <= 0 || !!pb.ball;
+      btn.classList.toggle('sel', pb.selectedRank === r.id);
+    }
+  }
+  const sv = document.getElementById('pbSaverBtn');
+  if (sv) {
+    sv.textContent = pb.saverOn ? 'セーバー ON' : 'セーバー OFF';
+    sv.classList.toggle('off', !pb.saverOn);
+  }
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑥-d ジオメトリ同期（CONFIG → 台上）
+   スカラー・オブジェクト参照はライブ反映（PHYS getter / let 参照）。
+   配列系（PEGS, pipeZones, PB_GATES, flippers…）はこの rebuild で反映。
+   boot で初回呼出（=初期値なので見た目不変）+ __game.rebuild() で公開。
+   ════════════════════════════════════════════════════════════════ */
+function syncGeo() {
+  PIPE_TOP = SG.pipeTop;
+  buildPegs(); buildPipes();
+  PC_TRAY_TOP = CG.trayTop;
+  buildPcStars(); rebuildPcPhys();
+  PB_CHANNEL = PG.channel; PB_ENTER_Y = PG.enterY;
+  PB_POCKET_Y = PG.pocket.y; PB_POCKET_X0 = PG.pocket.x0; PB_POCKET_X1 = PG.pocket.x1; PB_POCKET_CD = PG.pocket.centerDepth;
+  PB_DRAIN_Y = PHYS.boardH + PG.drainY; FLIP_LEN = PG.flip.len; FLIP_R = PG.flip.r;
+  buildPegsPb();
+  PB_GATES = PG.gates; PB_SLINGS = PG.slings;
+  PB_SEGS_CHANNEL = buildPbSegs();
+  syncFlippers();
+  if (canvas) resizeCanvas(); // boardW/H 変更対応
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑦ 層（タブ）と UI
+   ════════════════════════════════════════════════════════════════ */
+let activeLayer = 'smartball';
+const input = { left: false, right: false };
+
+// ボードタップ（PC/スマホ共通）: スマボ=発射 / ピンボール=フリッパー / パチンコ=演出スキップ
+function boardTap(lx) {
+  if (activeLayer === 'smartball') smartballFire(true);
+  else if (activeLayer === 'pinball') {
+    if (lx < PG.tapFlip.left) { input.left = true; input.right = false; }
+    else if (lx > PG.tapFlip.right) { input.left = false; input.right = true; }
+    else launchPinball(); // 中央タップ=発射（左右タップ=フリッパー）
+  }
+  else if (activeLayer === 'pachinko' && pc.fx) { pc.fx = null; pc.resTimer = 0; } // 当たり演出をスキップ（保留消化も次へ）
+}
+
+function renderPlaceholder(title, sub) {
+  return function () {
+    const c = ctx;
+    c.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+    c.fillStyle = '#10142a';
+    c.fillRect(0, 0, PHYS.boardW, PHYS.boardH);
+    c.fillStyle = '#eef1fb';
+    c.font = 'bold 30px sans-serif';
+    c.textAlign = 'center';
+    c.fillText(title, PHYS.boardW / 2, PHYS.boardH / 2 - 16);
+    c.fillStyle = '#98a0c3';
+    c.font = '14px sans-serif';
+    c.fillText(sub, PHYS.boardW / 2, PHYS.boardH / 2 + 16);
+  };
+}
+const LAYERS = {
+  smartball: { name: 'スマートボール', unlocked: true, update: function (dt) { smartballUpdate(dt); }, render: function () { smartballRender(); } },
+  pachinko: { name: 'パチンコ', unlocked: true, update: function (dt, input) { pachinkoUpdate(dt, input); }, render: function () { pachinkoRender(); } },
+  pinball: { name: 'ピンボール', unlocked: true, update: updatePinball, render: pinballRender },
+};
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.opacity = 0; }, 1800);
+}
+
+/* 強化パネル（smartBall通貨の非hiddenノード。task3でピンボール終了時にscoreノード同様の導線追加） */
+function upgValueText(id) {
+  const u = CONFIG.upgrades[id];
+  const lv = upgLevel(id);
+  if (id === 'sbFire') { const c = clamp(CONFIG.smartball.baseFireRate + lv * 0.5, 0, CONFIG.smartball.fireRateCap); const n = clamp(CONFIG.smartball.baseFireRate + (lv + 1) * 0.5, 0, CONFIG.smartball.fireRateCap); return c.toFixed(1) + ' → ' + n.toFixed(1) + ' 玉/s'; }
+  if (id === 'sbPipe') { const base = CONFIG.smartball.pipes.reduce(function (a, p) { return a + p.width * p.out; }, 0); const c = base * clamp(CONFIG.smartball.basePayoutMult + lv * 0.1, 0, CONFIG.smartball.payoutMultCap); const n = base * clamp(CONFIG.smartball.basePayoutMult + (lv + 1) * 0.1, 0, CONFIG.smartball.payoutMultCap); return '平均払い ' + c.toFixed(2) + ' → ' + n.toFixed(2) + ' 玉'; }
+  if (id === 'pcHeso') { const P = CONFIG.pachinko; const f = P.fair.spinner * P.fair.hesoFromSpinner; const c = (f + (1 - P.fair.spinner) * clamp(P.plus.prob + lv * 0.002, 0, 1)) * 100; const n = (f + (1 - P.fair.spinner) * clamp(P.plus.prob + (lv + 1) * 0.002, 0, 1)) * 100; return 'HEART入賞 ' + c.toFixed(2) + '% → ' + n.toFixed(2) + '%（fg釘読み +0.5%）'; }
+  if (id === 'pcRight') { const P = CONFIG.pachinko; const c = clamp(P.rush.rightProb + lv * 0.001, 0, 1) * 100; const n = clamp(P.rush.rightProb + (lv + 1) * 0.001, 0, 1) * 100; return '右当選 ' + c.toFixed(2) + '% → ' + n.toFixed(2) + '%（1/' + (100 / c).toFixed(1) + ' → 1/' + (100 / n).toFixed(1) + '）'; }
+  if (id === 'pcPayout') { const P = CONFIG.pachinko; return '当たり出玉 ' + (P.payout.lastFloor + lv * 50) + ' / ' + (P.payout.rush + lv * 50) + ' → ' + (P.payout.lastFloor + (lv + 1) * 50) + ' / ' + (P.payout.rush + (lv + 1) * 50) + ' 玉'; }
+  if (id === 'pcContinue') { const P = CONFIG.pachinko; return 'ST継続 SR ' + ((P.rush.continue + lv * 0.05) * 100).toFixed(0) + '% → ' + ((P.rush.continue + (lv + 1) * 0.05) * 100).toFixed(0) + '% / WoU ' + ((P.wou.continue + lv * 0.05) * 100).toFixed(0) + '% → ' + ((P.wou.continue + (lv + 1) * 0.05) * 100).toFixed(0) + '%'; }
+  if (id === 'pcWill') { const P = CONFIG.pachinko; const c = (P.rush.willBlade.fire + lv * 0.05) * (P.rush.willBlade.win + lv * 0.05) * 100; const n = (P.rush.willBlade.fire + (lv + 1) * 0.05) * (P.rush.willBlade.win + (lv + 1) * 0.05) * 100; return '決意の刃成功 ' + c.toFixed(1) + '% → ' + n.toFixed(1) + '%'; }
+  if (id === 'pcDrive') { const P = CONFIG.pachinko; return 'SWORD DRIVE ' + ((P.wou.swordDrive + lv * 0.05) * 100).toFixed(0) + '% → ' + ((P.wou.swordDrive + (lv + 1) * 0.05) * 100).toFixed(0) + '%'; }
+  if (id === 'pcConvert') { const P = CONFIG.pachinko; const c = Math.max(P.convertNeedMin, P.convertNeed - lv * 10); const n = Math.max(P.convertNeedMin, P.convertNeed - (lv + 1) * 10); return '変換 ' + c + ' → ' + n + ' 玉/個'; }
+  if (id === 'pbMult') return '期待スコア +' + (lv * 5).toFixed(0) + '% → +' + ((lv + 1) * 5).toFixed(0) + '%';
+  return '';
+}
+function buildUpgradePanel() {
+  const list = document.getElementById('upgList');
+  if (!list) return;
+  list.innerHTML = '';
+  for (const id in CONFIG.upgrades) {
+    const u = CONFIG.upgrades[id];
+    if (u.hidden || u.currency !== 'smartBall') continue;
+    const row = document.createElement('div');
+    row.className = 'upg';
+    const info = document.createElement('div');
+    info.className = 'info';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = u.name;
+    const lv = document.createElement('span');
+    lv.className = 'lv';
+    lv.id = 'upg-lv-' + id;
+    lv.textContent = 'Lv.' + upgLevel(id) + '/' + u.maxLevel;
+    name.appendChild(lv);
+    const desc = document.createElement('div');
+    desc.className = 'desc';
+    desc.id = 'upg-desc-' + id;
+    desc.textContent = upgValueText(id);
+    info.appendChild(name);
+    info.appendChild(desc);
+    row.appendChild(info);
+    if (upgLevel(id) >= u.maxLevel) {
+      const mx = document.createElement('div');
+      mx.className = 'maxed';
+      mx.textContent = 'MAX';
+      row.appendChild(mx);
+    } else {
+      const btn = document.createElement('button');
+      btn.id = 'upg-btn-' + id;
+      btn.textContent = fmt(upgCost(id)) + ' 玉';
+      btn.disabled = state.resources.smartBall < upgCost(id);
+      (function (uid) { btn.addEventListener('click', function () { if (buyUpgrade(uid)) { refreshUpgradePanel(); toast(uid === 'sbFire' || uid === 'sbPipe' ? '強化した！' : 'パチンコを強化した！'); } }); })(id);
+      row.appendChild(btn);
+    }
+    list.appendChild(row);
+  }
+}
+function refreshUpgradePanel() {
+  for (const id in CONFIG.upgrades) {
+    const u = CONFIG.upgrades[id];
+    if (u.hidden || u.currency !== 'smartBall') continue;
+    const lvEl = document.getElementById('upg-lv-' + id);
+    if (lvEl) lvEl.textContent = 'Lv.' + upgLevel(id) + '/' + u.maxLevel;
+    const dEl = document.getElementById('upg-desc-' + id);
+    if (dEl) dEl.textContent = upgValueText(id);
+    const btn = document.getElementById('upg-btn-' + id);
+    if (btn && upgLevel(id) < u.maxLevel) {
+      btn.textContent = fmt(upgCost(id)) + ' 玉';
+      btn.disabled = state.resources.smartBall < upgCost(id);
+    }
+  }
+}
+
+/* 1Hz UI更新 */
+function updateUi() {
+  const e = getSmartEcon();
+  const pool = document.getElementById('poolNum');
+  // 発射テスト用デバッグ: infiniteBalls=true のときは残数を出さない（∞）。state には手を入れないので save は壊れない
+  if (pool) pool.textContent = CONFIG.pachinko.infiniteBalls ? '∞' : fmt(state.resources.smartBall);
+  const rate = document.getElementById('poolRate');
+  if (rate) rate.textContent = '+' + e.prodRate.toFixed(1) + '/s';
+  const ts = document.getElementById('totalScore');
+  if (ts) ts.innerHTML = 'スコア <b>' + fmt(state.resources.totalScore) + '</b>';
+  // 倍率玉チップ
+  const chips = document.getElementById('mbChips');
+  if (chips) {
+    chips.innerHTML = '';
+    for (const r of CONFIG.pachinko.ranks) {
+      const n = state.resources.multiball[r.id];
+      if (n <= 0) continue;
+      const c = document.createElement('span');
+      c.className = 'chip c-' + r.id;
+      c.innerHTML = r.label + '×' + n;
+      chips.appendChild(c);
+    }
+  }
+  // バックグラウンド条
+  const l1 = document.getElementById('bgLine1');
+  if (l1) l1.textContent = (CONFIG.pachinko.infiniteBalls ? '●∞玉（発射テスト: 消費なし）'
+    : '●' + fmt(state.resources.smartBall) + '玉') + '  +' + e.prodRate.toFixed(1) + '/s';
+  const l2 = document.getElementById('bgLine2');
+  if (l2) {
+    const P = CONFIG.pachinko;
+    const ses = state.pachinko.session;
+    const q = queueTotal();
+    const rot = Math.min(state.pachinko.rotation, P.floor);
+    const rv = (state.pachinko.reserves || []).length;
+    const resv = '  保留 ' + rv + '/' + P.resMax + (state.pachinko.resOverflow > 0 ? ' <span class="idle">溢れ' + fmt(state.pachinko.resOverflow) + '</span>' : '');
+    if (ses && (ses.mode === 'sr' || ses.mode === 'wou')) {
+      l2.innerHTML = (ses.mode === 'sr' ? 'SWORD RUSH' : 'W O U') + ' ST' + ses.st + ' 当選' + ses.wins + resv + '  出玉 ' + fmt(q) + (state.pachinko.idle ? ' <span class="idle">（玉切れ）</span>' : '');
+    } else {
+      l2.innerHTML = state.pachinko.idle
+        ? '回転 ' + rot + '/' + P.floor + resv + ' <span class="idle">（玉切れ）</span>'
+        : '回転 ' + rot + '/' + P.floor + resv + '  出玉 ' + fmt(q);
+    }
+  }
+  const l3 = document.getElementById('bgLine3');
+  if (l3) {
+    const cur = state.pinball.current;
+    if (cur && pb.ball) {
+      l3.textContent = 'プレイ中 ' + rankById(cur.rankId).label + '玉 ' + fmt(cur.score) + 'pt ×' + cur.mult.toFixed(2);
+    } else {
+      const m = state.resources.multiball;
+      const parts = [];
+      for (const r of CONFIG.pachinko.ranks) if (m[r.id] > 0) parts.push(r.label + '×' + m[r.id]);
+      l3.textContent = parts.length
+        ? '残機 ' + parts.join(' ') + '  bonus ×' + getPinballMult(totalMultiball()).toFixed(2)
+        : '残機 なし（パチンコで稼げます）';
+    }
+  }
+  updatePbPanel();
+  refreshUpgradePanel();
+}
+
+</script>
+<script>
+'use strict';
+
+/* ════════════════════════════════════════════════════════════════
+   ⑧ メインループ・入力・保存
+   ════════════════════════════════════════════════════════════════ */
+let gameTime = 0, tickCarry = 0, lastFrame = 0, lastSaveAt = 0;
+
+function frame(now) {
+  let dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  if (dt > 2) dt = 2; // 非表示復帰時はオフライン計算（ts差）で補完
+  if (dt < 0) dt = 0;
+  gameTime += dt;
+  state.stats.playTime += dt;
+  telex.active = (activeLayer === 'pachinko');
+  syncTele(dt);
+  LAYERS[activeLayer].update(dt, input);
+  tickCarry += dt;
+  const n = Math.floor(tickCarry);
+  if (n > 0) {
+    tickCarry -= n;
+    tickBackground(n, activeLayer, activeLayer);
+    updateUi();
+    if (gameTime - lastSaveAt > 5) { lastSaveAt = gameTime; save(); }
+  }
+  LAYERS[activeLayer].render();
+  renderTelex();
+  requestAnimationFrame(frame);
+}
+
+function resizeCanvas() {
+  if (!canvas) return;
+  // task6: #boardWrap に枠パディング（カプセル額縁）を入れたため、**親の rect ではなく canvas 自身の
+  // CSS 幅**（= 親のコンテンツ幅）でスケールを取る。こうすると boardH*scale の高さも元の比率のままになり、
+  // pointerdown の (ev.clientX-rect.left)/rect.width*boardW は枠の分だけズレない（同一 rect を使う）。
+  const w = canvas.getBoundingClientRect().width || canvas.parentElement.getBoundingClientRect().width;
+  const scale = w / PHYS.boardW;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(PHYS.boardW * scale * dpr));
+  canvas.height = Math.max(1, Math.round(PHYS.boardH * scale * dpr));
+  canvas.style.height = (PHYS.boardH * scale) + 'px';
+  viewScale = scale * dpr;
+}
+
+function initDom() {
+  canvas = document.getElementById('gameCanvas');
+  ctx = canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  // タブ
+  document.querySelectorAll('#tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const layer = btn.dataset.layer;
+      if (!LAYERS[layer] || !LAYERS[layer].unlocked) {
+        toast(layer === 'pachinko' ? 'パチンコ台は task2 で実装予定です' : 'ピンボール台は task3 で実装予定です');
+        return;
+      }
+      activeLayer = layer;
+      document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.layer === layer); });
+      document.getElementById('fireHint').style.display = 'block';
+      document.getElementById('fireHint').textContent = layer === 'pachinko' ? '約4.2玉/秒で自動発射（回転はヘソ/電チュー入賞で増える・保留4個）・タップで演出スキップ'
+        : layer === 'pinball' ? '中央タップで発射・左右タップ（左/右ボタン）でフリッパー' : 'タップで玉を発射（無料）';
+      const pp = document.getElementById('pbPanel');
+      if (pp) pp.style.display = layer === 'pinball' ? 'block' : 'none';
+      updateUi();
+    });
+  });
+  // ボードタップ（PC/スマホ共通）: スマボ=発射 / ピンボール=フリッパー / パチンコ=演出スキップ
+  canvas.addEventListener('pointerdown', function (ev) {
+    const rect = canvas.getBoundingClientRect();
+    const lx = (ev.clientX - rect.left) / Math.max(1, rect.width) * PHYS.boardW;
+    boardTap(lx);
+  });
+  canvas.addEventListener('pointerup', function () { input.left = false; input.right = false; });
+  canvas.addEventListener('pointercancel', function () { input.left = false; input.right = false; });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
+    if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') && !e.repeat && activeLayer === 'pinball') launchPinball();
+  });
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
+  });
+  // 非表示／閉じる時に保存、復帰時にオフライン分を補完（rAFはhidden中に止まるため）
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { save(); return; }
+    const off = runOfflineProgress();
+    if (off && (off.sb > 0 || off.score > 0 || off.mb.bronze + off.mb.silver + off.mb.gold + off.mb.rainbow > 0)) showOfflineModal(off);
+    updateUi();
+  });
+  window.addEventListener('beforeunload', save);
+}
+
+function showOfflineModal(d) {
+  const body = document.getElementById('offBody');
+  const cap = CONFIG.meta.offlineCapSec;
+  const lines = [];
+  if (d.sb) lines.push('スマートボール玉 <b>' + fmt(d.sb) + '</b> 玉');
+  const mbParts = [];
+  for (const r of CONFIG.pachinko.ranks) if (d.mb[r.id] > 0) mbParts.push(r.label + '×' + d.mb[r.id]);
+  if (mbParts.length) lines.push('倍率玉 ' + mbParts.join(' '));
+  if (d.score) lines.push('スコア +' + fmt(d.score));
+  lines.push('<span class="muted">パチンコ ' + fmt(d.rot) + ' 回転（当たり ' + fmt(d.hits) + ' 回）</span>');
+  if (d.ticks >= cap) lines.push('<span class="muted">上限 8 時間で計算しました</span>');
+  body.innerHTML = (lines.length ? lines.join('<br>') : '特に変化なし') ;
+  const ov = document.getElementById('overlay');
+  ov.style.display = 'flex';
+  document.getElementById('offClose').onclick = function () { ov.style.display = 'none'; };
+}
+
+function boot() {
+  initDom();
+  syncGeo(); // CONFIG → 台上の初回同期（初期値なので挙動不変）
+  const loaded = loadSave();
+  if (loaded) {
+    state = loaded;
+    const off = runOfflineProgress();
+    if (off && (off.sb > 0 || off.score > 0 || off.mb.bronze + off.mb.silver + off.mb.gold + off.mb.rainbow > 0)) showOfflineModal(off);
+    toast('セーブデータを読み込みました');
+  } else {
+    toast('新規スタート（初期 ' + CONFIG.meta.startup.smartBall + ' 玉）');
+  }
+  if (state.pinball && state.pinball.current) state.pinball.current = null; // 孤児プレイのガード（セーブはcurrent保持しない）
+  telexEl = document.getElementById('telex');
+  buildUpgradePanel();
+  buildPbPanel();
+  updateUi();
+  lastFrame = performance.now();
+  requestAnimationFrame(frame);
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+}
+
+/* テストフック（検証のみ。ゲームロジックは使用しない） */
+globalThis.__game = {
+  get state() { return state; },
+  get config() { return CONFIG; },
+  rebuild: syncGeo, // 配列系ジオメトリを CONFIG から再構築（スカラー系は即反映）
+  get activeLayer() { return activeLayer; },
+  setLayer: function (l) { if (LAYERS[l] && LAYERS[l].unlocked) activeLayer = l; },
+  get pc() { return pc; },
+  get phys() { return PC_PHYS; },
+  get board() { return BOARD_PC; },
+  get pb() { return pb; },
+  rollPachFire: rollPachFire,
+  rollPachRotation: rollPachRotation,
+  launchPachEcon: launchPachEcon,
+  pushReserve: pushReserve,
+  runRotation: runRotation,
+  tickReserves: tickReserves,
+  rollPachRight: rollPachRight,
+  applyPachWin: applyPachWin,
+  launchPachPhys: launchPachPhys,
+  resolvePachEvent: resolvePachEvent,
+  tickPachinkoPhys: tickPachinkoPhys,
+  pachinkoUpdate: pachinkoUpdate,
+  pachinkoRender: pachinkoRender,
+  get pachinko() { return state.pachinko; },
+  getPachEcon: getPachEcon,
+  grantPachinkoPayout: grantPachinkoPayout,
+  pushTele: pushTele,
+  syncTele: syncTele,
+  renderTelex: renderTelex,
+  get telex() { return telex; },
+  get telexEl() { return telexEl; },
+  boardTap: boardTap,
+  launchPinball: launchPinball,
+  updatePinball: updatePinball,
+  setRng: function (s) { rng = makeRng(s >>> 0); },
+  save: save,
+  runOfflineProgress: runOfflineProgress,
+};
+
+</script>
+</body>
+</html>
