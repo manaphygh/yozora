@@ -136,7 +136,10 @@ PachinkoPhysics.prototype.parseParts = function (list) {
       // (partBB is index-locked to this.parts; a push here misaligns every later part).
       const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
       const s = { kind: 'oneway', x: p.x, y: p.y, w: w, h: h, rot: (p.rot || 0) * PHYS_D2R,
-        tag: p.id, type: p.kind === 'plus' ? 'plus' : (A.startTag || 'heso') };
+        tag: p.id, type: p.kind === 'plus' ? 'plus' : (A.startTag || 'heso'),
+        // v6 (task4): GOスルー / FAIR STARTカウンターは「通過しても玉を消さない」sensor。
+        // 実機の GO(スルーチャッカー)・機械式カウンタは球を止めないので、イベントだけ通知する。
+        passthrough: A.passthrough === true };
       this.sensors.push(s);
     } else if (p.kind === 'hole') {
       const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
@@ -174,6 +177,9 @@ PachinkoPhysics.prototype.launch = function (mode) {
 };
 
 // FAIR START gate: coin when a rising left ball crosses trigger line
+// v6 (task4): 廃止。実機の FAIR START は機械式カウンター（5玉に1玉）で、RNGコインではない。
+// 09-pachinko.js の pachPhysOpts から opts.flip を削除したため flipCtrl=null →
+// stepBall から呼ばれても即 return する（何もしない）。gate フリッパー部品も盤から削除済み。
 PachinkoPhysics.prototype.flipTrigger = function (b, h) {
   const F = this.flipCtrl;
   if (!F || b.mode !== 'left' || b.channel) return;
@@ -498,26 +504,33 @@ PachinkoPhysics.prototype.hitRotor = function (b, r, h) {
     }
     return;
   }
-  // --- v5 capture: FAIR START routed ball (distribution coin = open) ---
-  // Real machine: 1 of 5 left-launch balls is diverted to the rotor and is
-  // GUARANTEED to enter it (6 holes, 2 yellow = 1/3 start). In 2D: a routed
-  // ball that enters the rotor's height band is captured (teleported to the
-  // drum interior lower region, velocity damped, then the 1/3 orange coin).
-  // Non-routed balls (field bounce) and top-entering balls (dome return) do
-  // NOT capture here (matches the real machine's 1/5x1/3x250=16.7/250 target).
+  // --- v6 capture: FAIR START ルート確定球（カウンタは 09-pachinko.js が決める）---
+  // 実機: 5玉に1玉が回転体へ仕分けされ、その球は必ず円形穴輪の穴に入る（8穴中3穴=1/3がヘソ）。
+  // 2D 実装: 穴輪は「半径 rx の円盤」として衝突するので、仕分け球が輪の正面（穴の帯）に
+  // 入った時点で捕捉し、抽選結果で出口を変える:
+  //   1/3 (pOrange)  = 当たり穴 → 輪の内部を通る隐藏チャネルで直下の HEART へ（実機でも
+  //                    回転体の内側を玉が降りる構造。円盤はソリッドなので物理的には通れない）
+  //   2/3            = 外れ穴 → 輪の側面（交互の穴位置）へ落として钉盤へ返す（ヘソには届かない）
+  // 捕捉帯は穴の配置半径(rx*holeDist)より広め。回転体はヘソの真上なので、
+  // 仕分け球が輪の上部に入る限り必ず処理される。
   if (b.mode === 'left' && b.rotorRoute && !b.channel && b.rotorIn !== 2 &&
-      b.y < r.y + r.ry + br + 8 && b.y > r.y - r.ry - br - 8 &&
-      Math.abs(b.x - r.x) < 36) {
+      b.y < r.y + r.ry + br + 22 && b.y > r.y - r.ry - br - 22 &&
+      Math.abs(b.x - r.x) < r.rx + br + 22) {
     b.rotorRoute = false;
-    b.x = Math.max(r.x - 12, Math.min(r.x + 12, b.x));
-    b.y = r.y + r.ry - 8;
-    b.px = b.x; b.py = b.y;
-    b.vx *= 0.1; b.vy *= 0.1; // caught in a hole: kinetic energy is absorbed
-    b.rotorIn = 2; b.rotorAge = 0;
     if (b.rotorDecided !== true) {
       b.rotorOrange = this.rng() < r.pOrange;
       b.rotorDecided = true;
-      if (b.rotorOrange) { b.channel = true; b.vy = Math.max(b.vy, 40); b.vx *= 0.2; }
+    }
+    if (b.rotorOrange) {
+      b.channel = true;                 // 当たり穴: 隐藏チャネルでヘソへ（_hesoTarget 参照）
+      b.vx *= 0.1; b.vy = Math.max(b.vy, 40);
+    } else {                            // 外れ穴: 輪の左右交互の出口へ弾き出す
+      const side = (b.x >= r.x) ? 1 : -1;
+      b.x = r.x + side * (r.rx + br + 1);
+      b.y = r.y + r.ry * 0.45;
+      b.px = b.x; b.py = b.y;
+      b.vx = side * (120 + this.rng() * 160);
+      b.vy = 60 + this.rng() * 120;
     }
     return;
   }
@@ -568,7 +581,7 @@ PachinkoPhysics.prototype.hitSensor = function (b, s) {
   // oneway: only from above
   if (b.py < s.y) {
     this.events.push({ type: s.type, x: b.x, y: b.y, t: this.t, via: b.channel ? 'rotor' : 'field', mode: b.mode, ball: b });
-    this.killBall(b);
+    if (!s.passthrough) this.killBall(b); // v6: GO/FAIR は通過型（実機のスルー＝球を止めない）
   }
   // entered from below/side: passes through, no event
 };

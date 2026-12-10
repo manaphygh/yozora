@@ -1,10 +1,10 @@
 {
     "version":  1,
-    "tool":  "sao-v2-builder/1",
+    "tool":  "sao-v2-builder/2",
     "active":  "pachinko",
     "boards":  {
                    "pachinko":  {
-                                    "name":  "sao-yozora-v2",
+                                    "name":  "sao-yozora-v3",
                                     "w":  360,
                                     "h":  640,
                                     "parts":  [
@@ -105,61 +105,12 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "w5",
+                                                      "id":  "wj",
                                                       "kind":  "wall",
-                                                      "x":  180,
-                                                      "y":  370,
-                                                      "w":  273,
-                                                      "h":  407,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "rgba(80,200,120,0.10)",
-                                                                     "stroke":  "#8fa0c8",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  "field"
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  273,
-                                                                      "h":  407,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  false
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "c6",
-                                                      "kind":  "curve",
-                                                      "x":  180,
-                                                      "y":  210,
-                                                      "w":  380,
-                                                      "h":  380,
-                                                      "rot":  -60,
-                                                      "visual":  {
-                                                                     "fill":  "none",
-                                                                     "stroke":  "#7fd4ff",
-                                                                     "lineWidth":  5,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "arc",
-                                                                      "radius":  190,
-                                                                      "thickness":  5,
-                                                                      "a0":  0,
-                                                                      "a1":  120,
-                                                                      "restitution":  0.35,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "w7",
-                                                      "kind":  "wall",
-                                                      "x":  94,
-                                                      "y":  94,
+                                                      "x":  325,
+                                                      "y":  451,
                                                       "w":  5,
-                                                      "h":  39,
+                                                      "h":  374,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "#454f6b",
@@ -171,22 +122,22 @@
                                                       "physics":  {
                                                                       "shape":  "rect",
                                                                       "w":  5,
-                                                                      "h":  39,
-                                                                      "restitution":  0.35,
+                                                                      "h":  374,
+                                                                      "restitution":  0.15,
                                                                       "sensor":  false,
                                                                       "active":  true
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "w8",
+                                                      "id":  "wk",
                                                       "kind":  "wall",
-                                                      "x":  77,
-                                                      "y":  150,
-                                                      "w":  138,
-                                                      "h":  6,
-                                                      "rot":  1.5,
+                                                      "x":  350,
+                                                      "y":  421,
+                                                      "w":  5,
+                                                      "h":  438,
+                                                      "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#5a6c8a",
+                                                                     "fill":  "#454f6b",
                                                                      "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -194,31 +145,31 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  138,
-                                                                      "h":  6,
-                                                                      "restitution":  0.35,
+                                                                      "w":  5,
+                                                                      "h":  438,
+                                                                      "restitution":  0.15,
                                                                       "sensor":  false,
                                                                       "active":  true
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "w9",
+                                                      "id":  "wh",
                                                       "kind":  "wall",
-                                                      "x":  283,
-                                                      "y":  150,
-                                                      "w":  138,
+                                                      "x":  293,
+                                                      "y":  200,
+                                                      "w":  114,
                                                       "h":  6,
-                                                      "rot":  -1.5,
+                                                      "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "#5a6c8a",
                                                                      "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  ""
+                                                                     "label":  "Ceiling"
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  138,
+                                                                      "w":  114,
                                                                       "h":  6,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
@@ -226,62 +177,125 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "gate",
-                                                      "kind":  "flipper",
-                                                      "x":  166,
-                                                      "y":  330,
-                                                      "w":  30,
-                                                      "h":  18,
-                                                      "rot":  12,
-                                                      "visual":  {
-                                                                     "fill":  "rgba(255,143,90,0.9)",
-                                                                     "stroke":  "#a34d24",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  "GATE"
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "length":  30,
-                                                                      "height":  18,
-                                                                      "pivot":  0,
-                                                                      "baseAngle":  12,
-                                                                      "maxAngle":  90,
-                                                                      "dir":  1,
-                                                                      "state":  0,
-                                                                      "restitution":  0.5,
-                                                                      "oneway":  "bottom",
-                                                                      "maxRate":  130,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "launcher",
-                                                      "kind":  "flipper",
-                                                      "x":  180,
-                                                      "y":  629,
-                                                      "w":  34,
+                                                      "id":  "wg",
+                                                      "kind":  "wall",
+                                                      "x":  332,
+                                                      "y":  222,
+                                                      "w":  46,
                                                       "h":  5,
-                                                      "rot":  15,
+                                                      "rot":  40,
                                                       "visual":  {
-                                                                     "fill":  "rgba(255,143,90,0.7)",
-                                                                     "stroke":  "#a34d24",
+                                                                     "fill":  "#6f86ad",
+                                                                     "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  "LAUNCH"
+                                                                     "label":  ""
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "length":  34,
-                                                                      "height":  5,
-                                                                      "pivot":  0.5,
-                                                                      "baseAngle":  15,
-                                                                      "maxAngle":  75,
-                                                                      "dir":  -1,
-                                                                      "state":  0,
+                                                                      "w":  46,
+                                                                      "h":  5,
                                                                       "restitution":  0.5,
-                                                                      "oneway":  null,
-                                                                      "maxRate":  14,
+                                                                      "sensor":  false,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "wq",
+                                                      "kind":  "wall",
+                                                      "x":  282,
+                                                      "y":  250,
+                                                      "w":  80,
+                                                      "h":  6,
+                                                      "rot":  -6,
+                                                      "visual":  {
+                                                                     "fill":  "#5a6c8a",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  80,
+                                                                      "h":  6,
+                                                                      "restitution":  0.35,
+                                                                      "sensor":  false,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "c6",
+                                                      "kind":  "curve",
+                                                      "x":  240,
+                                                      "y":  252,
+                                                      "w":  40,
+                                                      "h":  40,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "none",
+                                                                     "stroke":  "#7fd4ff",
+                                                                     "lineWidth":  5,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "arc",
+                                                                      "radius":  20,
+                                                                      "thickness":  5,
+                                                                      "a0":  180,
+                                                                      "a1":  270,
+                                                                      "restitution":  0.35,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "go",
+                                                      "kind":  "mouth",
+                                                      "x":  272,
+                                                      "y":  246,
+                                                      "w":  66,
+                                                      "h":  48,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "rgba(127,212,255,0.22)",
+                                                                     "stroke":  "#7fd4ff",
+                                                                     "lineWidth":  2,
+                                                                     "opacity":  1,
+                                                                     "label":  "GO"
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  66,
+                                                                      "h":  48,
+                                                                      "startTag":  "go",
+                                                                      "passthrough":  true,
+                                                                      "sensor":  true,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "fair",
+                                                      "kind":  "mouth",
+                                                      "x":  224,
+                                                      "y":  268,
+                                                      "w":  46,
+                                                      "h":  16,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "rgba(255,209,102,0.30)",
+                                                                     "stroke":  "#ffd166",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  "FAIR"
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  46,
+                                                                      "h":  16,
+                                                                      "startTag":  "fair",
+                                                                      "passthrough":  true,
+                                                                      "sensor":  true,
                                                                       "active":  true
                                                                   }
                                                   },
@@ -289,12 +303,12 @@
                                                       "id":  "rotor",
                                                       "kind":  "rotor",
                                                       "x":  180,
-                                                      "y":  112,
-                                                      "w":  48,
-                                                      "h":  32,
+                                                      "y":  300,
+                                                      "w":  88,
+                                                      "h":  88,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "rgba(255,180,60,0.35)",
+                                                                     "fill":  "rgba(255,180,60,0.30)",
                                                                      "stroke":  "#ffb43c",
                                                                      "lineWidth":  2,
                                                                      "opacity":  1,
@@ -302,17 +316,18 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "ellipse",
-                                                                      "rx":  24,
-                                                                      "ry":  16,
-                                                                      "holes":  6,
+                                                                      "rx":  44,
+                                                                      "ry":  44,
+                                                                      "holes":  8,
                                                                       "orange":  [
-                                                                                     1,
-                                                                                     4
+                                                                                     0,
+                                                                                     3,
+                                                                                     5
                                                                                  ],
-                                                                      "holeR":  11,
-                                                                      "holeDist":  0.8,
-                                                                      "slotW":  18,
-                                                                      "slotTop":  56,
+                                                                      "holeR":  8,
+                                                                      "holeDist":  0.85,
+                                                                      "slotW":  20,
+                                                                      "slotTop":  40,
                                                                       "pOrange":  0.3333333333333333,
                                                                       "omega":  9,
                                                                       "fric":  0.35,
@@ -321,24 +336,48 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "wa",
-                                                      "kind":  "wall",
-                                                      "x":  163,
-                                                      "y":  600,
-                                                      "w":  6,
-                                                      "h":  80,
+                                                      "id":  "mc",
+                                                      "kind":  "mouth",
+                                                      "x":  180,
+                                                      "y":  378,
+                                                      "w":  24,
+                                                      "h":  22,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
+                                                                     "fill":  "rgba(80,220,120,0.45)",
+                                                                     "stroke":  "#3fae66",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  "HEART"
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  24,
+                                                                      "h":  22,
+                                                                      "startTag":  "heso",
+                                                                      "sensor":  true,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "wa",
+                                                      "kind":  "wall",
+                                                      "x":  152,
+                                                      "y":  360,
+                                                      "w":  4,
+                                                      "h":  34,
+                                                      "rot":  -10,
+                                                      "visual":  {
+                                                                     "fill":  "#4f5a78",
+                                                                     "stroke":  "rgba(0,0,0,0)",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
                                                                      "label":  ""
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  6,
-                                                                      "h":  80,
+                                                                      "w":  4,
+                                                                      "h":  34,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
                                                                       "active":  true
@@ -347,129 +386,34 @@
                                                   {
                                                       "id":  "wb",
                                                       "kind":  "wall",
-                                                      "x":  199,
-                                                      "y":  600,
-                                                      "w":  6,
-                                                      "h":  80,
-                                                      "rot":  0,
+                                                      "x":  208,
+                                                      "y":  360,
+                                                      "w":  4,
+                                                      "h":  34,
+                                                      "rot":  10,
                                                       "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
+                                                                     "fill":  "#4f5a78",
+                                                                     "stroke":  "rgba(0,0,0,0)",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
                                                                      "label":  ""
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  6,
-                                                                      "h":  80,
+                                                                      "w":  4,
+                                                                      "h":  34,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "mc",
-                                                      "kind":  "mouth",
-                                                      "x":  180,
-                                                      "y":  600,
-                                                      "w":  20,
-                                                      "h":  20,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "rgba(80,220,120,0.45)",
-                                                                     "stroke":  "#3fae66",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  "heso"
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  20,
-                                                                      "h":  20,
-                                                                      "startTag":  "heso",
-                                                                      "sensor":  true,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "wd",
-                                                      "kind":  "wall",
-                                                      "x":  180,
-                                                      "y":  588,
-                                                      "w":  28,
-                                                      "h":  4,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#cfc6a0",
-                                                                     "stroke":  "#8fa0c8",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  28,
-                                                                      "h":  4,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  true,
-                                                                      "oneway":  "top"
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pe",
-                                                      "kind":  "peg",
-                                                      "x":  160,
-                                                      "y":  598,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#cfc6a0",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pf",
-                                                      "kind":  "peg",
-                                                      "x":  200,
-                                                      "y":  598,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#cfc6a0",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
                                                                       "active":  true
                                                                   }
                                                   },
                                                   {
                                                       "id":  "plus",
                                                       "kind":  "plus",
-                                                      "x":  85,
-                                                      "y":  430,
-                                                      "w":  30,
-                                                      "h":  22,
+                                                      "x":  70,
+                                                      "y":  300,
+                                                      "w":  24,
+                                                      "h":  14,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "rgba(150,120,255,0.4)",
@@ -480,173 +424,32 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  30,
-                                                                      "h":  22,
+                                                                      "w":  24,
+                                                                      "h":  14,
                                                                       "sensor":  true,
                                                                       "active":  true
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "pg",
-                                                      "kind":  "peg",
-                                                      "x":  60,
-                                                      "y":  385,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#b9a4ff",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "ph",
-                                                      "kind":  "peg",
-                                                      "x":  110,
-                                                      "y":  385,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#b9a4ff",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pi",
-                                                      "kind":  "peg",
-                                                      "x":  85,
-                                                      "y":  405,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#b9a4ff",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "wj",
-                                                      "kind":  "wall",
-                                                      "x":  325,
-                                                      "y":  399.75,
-                                                      "w":  5,
-                                                      "h":  480.5,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  5,
-                                                                      "h":  480.5,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "wk",
-                                                      "kind":  "wall",
-                                                      "x":  350,
-                                                      "y":  399.75,
-                                                      "w":  5,
-                                                      "h":  480.5,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  5,
-                                                                      "h":  480.5,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "wl",
-                                                      "kind":  "wall",
-                                                      "x":  337.5,
-                                                      "y":  157,
-                                                      "w":  30,
-                                                      "h":  18,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  30,
-                                                                      "h":  18,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "mm",
+                                                      "id":  "ch",
                                                       "kind":  "mouth",
-                                                      "x":  338,
-                                                      "y":  620,
-                                                      "w":  15,
-                                                      "h":  15,
+                                                      "x":  300,
+                                                      "y":  576,
+                                                      "w":  26,
+                                                      "h":  22,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "rgba(255,220,80,0.5)",
-                                                                     "stroke":  "#3fae66",
+                                                                     "fill":  "rgba(76,201,240,0.45)",
+                                                                     "stroke":  "#4cc9f0",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  "in"
+                                                                     "label":  "電チュー"
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  15,
-                                                                      "h":  15,
-                                                                      "startTag":  "in",
+                                                                      "w":  26,
+                                                                      "h":  22,
+                                                                      "startTag":  "chucker",
                                                                       "sensor":  true,
                                                                       "active":  true
                                                                   }
@@ -654,7 +457,7 @@
                                                   {
                                                       "id":  "dn",
                                                       "kind":  "hole",
-                                                      "x":  88,
+                                                      "x":  90,
                                                       "y":  614,
                                                       "w":  150,
                                                       "h":  28,
@@ -678,9 +481,9 @@
                                                   {
                                                       "id":  "do",
                                                       "kind":  "hole",
-                                                      "x":  258,
+                                                      "x":  248,
                                                       "y":  614,
-                                                      "w":  124,
+                                                      "w":  108,
                                                       "h":  28,
                                                       "rot":  0,
                                                       "visual":  {
@@ -692,7 +495,7 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  124,
+                                                                      "w":  108,
                                                                       "h":  28,
                                                                       "drainTag":  "drain",
                                                                       "sensor":  true,
@@ -700,10 +503,64 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "pp",
+                                                      "id":  "dq",
+                                                      "kind":  "hole",
+                                                      "x":  337,
+                                                      "y":  630,
+                                                      "w":  18,
+                                                      "h":  12,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "rgba(20,20,30,0.7)",
+                                                                     "stroke":  "#333",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  18,
+                                                                      "h":  12,
+                                                                      "drainTag":  "drain",
+                                                                      "sensor":  true,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "launcher",
+                                                      "kind":  "flipper",
+                                                      "x":  337,
+                                                      "y":  620,
+                                                      "w":  18,
+                                                      "h":  4,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "rgba(255,143,90,0.7)",
+                                                                     "stroke":  "#a34d24",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  "LAUNCH"
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "length":  18,
+                                                                      "height":  4,
+                                                                      "pivot":  0.5,
+                                                                      "baseAngle":  0,
+                                                                      "maxAngle":  60,
+                                                                      "dir":  1,
+                                                                      "state":  0,
+                                                                      "restitution":  0.5,
+                                                                      "oneway":  null,
+                                                                      "maxRate":  14,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p1",
                                                       "kind":  "peg",
-                                                      "x":  70,
-                                                      "y":  210,
+                                                      "x":  246,
+                                                      "y":  282,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -723,10 +580,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "pq",
+                                                      "id":  "p2",
                                                       "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  210,
+                                                      "x":  250,
+                                                      "y":  318,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -746,10 +603,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "pr",
+                                                      "id":  "p3",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  210,
+                                                      "x":  244,
+                                                      "y":  352,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -769,10 +626,102 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "ps",
+                                                      "id":  "p4",
+                                                      "kind":  "peg",
+                                                      "x":  270,
+                                                      "y":  300,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p5",
+                                                      "kind":  "peg",
+                                                      "x":  292,
+                                                      "y":  276,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p6",
+                                                      "kind":  "peg",
+                                                      "x":  296,
+                                                      "y":  322,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p7",
+                                                      "kind":  "peg",
+                                                      "x":  272,
+                                                      "y":  342,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p8",
                                                       "kind":  "peg",
                                                       "x":  290,
-                                                      "y":  210,
+                                                      "y":  366,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -792,153 +741,15 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "pt",
+                                                      "id":  "p9",
                                                       "kind":  "peg",
-                                                      "x":  95,
-                                                      "y":  250,
+                                                      "x":  138,
+                                                      "y":  392,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pu",
-                                                      "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  250,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pv",
-                                                      "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  250,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pw",
-                                                      "kind":  "peg",
-                                                      "x":  265,
-                                                      "y":  250,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "px",
-                                                      "kind":  "peg",
-                                                      "x":  70,
-                                                      "y":  290,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "py",
-                                                      "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  290,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "pz",
-                                                      "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  290,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#cfc6a0",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -955,59 +766,13 @@
                                                   {
                                                       "id":  "p10",
                                                       "kind":  "peg",
-                                                      "x":  290,
-                                                      "y":  290,
+                                                      "x":  222,
+                                                      "y":  392,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "p11",
-                                                      "kind":  "peg",
-                                                      "x":  95,
-                                                      "y":  330,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
-                                                                     "stroke":  "#8a6a2f",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "circle",
-                                                                      "radius":  4,
-                                                                      "restitution":  0.3,
-                                                                      "jitter":  6,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "p12",
-                                                      "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  330,
-                                                      "w":  8,
-                                                      "h":  8,
-                                                      "rot":  0,
-                                                      "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#cfc6a0",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1024,13 +789,13 @@
                                                   {
                                                       "id":  "p13",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  330,
+                                                      "x":  98,
+                                                      "y":  272,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1047,13 +812,13 @@
                                                   {
                                                       "id":  "p14",
                                                       "kind":  "peg",
-                                                      "x":  265,
-                                                      "y":  330,
+                                                      "x":  48,
+                                                      "y":  268,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1070,13 +835,13 @@
                                                   {
                                                       "id":  "p15",
                                                       "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  370,
+                                                      "x":  74,
+                                                      "y":  256,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1091,15 +856,84 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p16",
+                                                      "id":  "p41",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  370,
+                                                      "x":  70,
+                                                      "y":  280,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  5,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p42",
+                                                      "kind":  "peg",
+                                                      "x":  26,
+                                                      "y":  240,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#b9a4ff",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  5,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p43",
+                                                      "kind":  "peg",
+                                                      "x":  122,
+                                                      "y":  250,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#b9a4ff",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  5,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p16",
+                                                      "kind":  "peg",
+                                                      "x":  112,
+                                                      "y":  318,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1116,13 +950,13 @@
                                                   {
                                                       "id":  "p17",
                                                       "kind":  "peg",
-                                                      "x":  265,
-                                                      "y":  370,
+                                                      "x":  60,
+                                                      "y":  344,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1139,13 +973,13 @@
                                                   {
                                                       "id":  "p18",
                                                       "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  410,
+                                                      "x":  104,
+                                                      "y":  360,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
-                                                                     "fill":  "#e8b45a",
+                                                                     "fill":  "#b9a4ff",
                                                                      "stroke":  "#8a6a2f",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
@@ -1162,8 +996,8 @@
                                                   {
                                                       "id":  "p19",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  410,
+                                                      "x":  120,
+                                                      "y":  430,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1183,10 +1017,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1a",
+                                                      "id":  "p20",
                                                       "kind":  "peg",
-                                                      "x":  265,
-                                                      "y":  410,
+                                                      "x":  240,
+                                                      "y":  430,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1206,9 +1040,9 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1b",
+                                                      "id":  "p21",
                                                       "kind":  "peg",
-                                                      "x":  130,
+                                                      "x":  80,
                                                       "y":  450,
                                                       "w":  8,
                                                       "h":  8,
@@ -1229,9 +1063,9 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1c",
+                                                      "id":  "p22",
                                                       "kind":  "peg",
-                                                      "x":  230,
+                                                      "x":  280,
                                                       "y":  450,
                                                       "w":  8,
                                                       "h":  8,
@@ -1252,10 +1086,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1d",
+                                                      "id":  "p23",
                                                       "kind":  "peg",
-                                                      "x":  290,
-                                                      "y":  450,
+                                                      "x":  160,
+                                                      "y":  452,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1275,9 +1109,78 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1e",
+                                                      "id":  "p24",
                                                       "kind":  "peg",
-                                                      "x":  95,
+                                                      "x":  200,
+                                                      "y":  452,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p25",
+                                                      "kind":  "peg",
+                                                      "x":  50,
+                                                      "y":  392,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p26",
+                                                      "kind":  "peg",
+                                                      "x":  302,
+                                                      "y":  400,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p27",
+                                                      "kind":  "peg",
+                                                      "x":  110,
                                                       "y":  490,
                                                       "w":  8,
                                                       "h":  8,
@@ -1298,10 +1201,125 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1f",
+                                                      "id":  "p28",
+                                                      "kind":  "peg",
+                                                      "x":  150,
+                                                      "y":  512,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p29",
+                                                      "kind":  "peg",
+                                                      "x":  210,
+                                                      "y":  512,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p30",
+                                                      "kind":  "peg",
+                                                      "x":  252,
+                                                      "y":  490,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p31",
+                                                      "kind":  "peg",
+                                                      "x":  70,
+                                                      "y":  520,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p32",
+                                                      "kind":  "peg",
+                                                      "x":  288,
+                                                      "y":  520,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p33",
                                                       "kind":  "peg",
                                                       "x":  130,
-                                                      "y":  490,
+                                                      "y":  556,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1321,10 +1339,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1g",
+                                                      "id":  "p34",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  490,
+                                                      "x":  182,
+                                                      "y":  572,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1344,10 +1362,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1h",
+                                                      "id":  "p35",
                                                       "kind":  "peg",
-                                                      "x":  265,
-                                                      "y":  490,
+                                                      "x":  232,
+                                                      "y":  556,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1367,10 +1385,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1i",
+                                                      "id":  "p36",
                                                       "kind":  "peg",
-                                                      "x":  130,
-                                                      "y":  530,
+                                                      "x":  92,
+                                                      "y":  560,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1390,10 +1408,10 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1j",
+                                                      "id":  "p37",
                                                       "kind":  "peg",
-                                                      "x":  230,
-                                                      "y":  530,
+                                                      "x":  316,
+                                                      "y":  452,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,
@@ -1413,10 +1431,56 @@
                                                                   }
                                                   },
                                                   {
-                                                      "id":  "p1k",
+                                                      "id":  "p38",
                                                       "kind":  "peg",
-                                                      "x":  290,
-                                                      "y":  530,
+                                                      "x":  314,
+                                                      "y":  552,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p39",
+                                                      "kind":  "peg",
+                                                      "x":  30,
+                                                      "y":  470,
+                                                      "w":  8,
+                                                      "h":  8,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#e8b45a",
+                                                                     "stroke":  "#8a6a2f",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "circle",
+                                                                      "radius":  4,
+                                                                      "restitution":  0.3,
+                                                                      "jitter":  6,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "p40",
+                                                      "kind":  "peg",
+                                                      "x":  34,
+                                                      "y":  560,
                                                       "w":  8,
                                                       "h":  8,
                                                       "rot":  0,

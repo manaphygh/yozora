@@ -17,21 +17,37 @@ const BOARD_PC = SAO_BOARD_V2.boards.pachinko;
 let PC_PHYS = null;                     // syncGeo → rebuildPcPhys()
 let PC_TRAY_TOP = CG.trayTop;           // 出玉トレー帯の上部
 let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars が決定論生成)
-const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [] }; // 台上玉 = PC_PHYS.balls
+// pc.fairCycle = FAIR START 機械式カウンター（0..4）。GO を通った玉数。5の倍数目で回転体へ仕分け。
+//   実機の機械式カンは通電で巻戻されるのではなく機械的に5目で戻るので、RNGではなく加算カウンタ。
+//   台上状態なのでセーブ対象外（state.pachinko は経済値のみ。newSaveState は変更不要）。
+const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], fairCycle: 0 }; // 台上玉 = PC_PHYS.balls
 
+/* ── 物理オプション（task4: 実機 layout = 右下レーン打ち出し）──
+   launchX/rightX = レーン中心 x=337.5（wj=325 / wk=350 の間）。左打ち・右打ちとも同じレーンを使う。
+   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値。drag+壁衝突損失で
+     3400 では約45%が上がり切れずレーン底 dq へ落下（GO通過 27.7%）。
+     4200 / jit 100 で GO通過率 97.5%（tools/sim.ps1 1000球 実測）。
+   flip: 廃止（FAIR START は pc.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
+   stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
+     [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
+   hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
+     当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
+     → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4300, launchVJit: 130, launchXJit: 3, launchX: 180, launchY: 620,
-  flip: { p: 0.2, trigY: 380, trigW: 12, x: 180, resetY: 400, flipTag: 'gate' },
-  stallKick: [320, 640], maxLife: 25 }; }
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 337, launchY: 618,
+  rightX: 337, rightV: 3800,
+  stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
   PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
   PC_PHYS.rng = rng;                    // ゲームRNG共有(確率は実物理が決定)
   pc.rot = 0; pc.swings.length = 0;
 }
 function buildPcStars() {
+  // 星は CG.screen 全域を埋める（大型LCD化で面積あたり密度を旧 240x52=24星 に揃える）
   const s = CG.screen;
   PC_STARS.length = 0;
-  for (let i = 0; i < 24; i++) PC_STARS.push({ x: s.x + 6 + rng() * (s.w - 12), y: s.y + 5 + rng() * (s.h - 10), r: 0.7 + rng() * 1.2, a: 0.25 + rng() * 0.6 });
+  const n = Math.max(24, Math.round(24 * (s.w * s.h) / (240 * 52)));
+  for (let i = 0; i < n; i++) PC_STARS.push({ x: s.x + 6 + rng() * (s.w - 12), y: s.y + 5 + rng() * (s.h - 10), r: 0.7 + rng() * 1.2, a: 0.25 + rng() * 0.6 });
 }
 function rotorOmega() { const r = PC_PHYS && PC_PHYS.rotors[0]; return r ? r.omega : 9; }
 
@@ -162,16 +178,29 @@ function launchPachPhys(foreground) {
 
 /* ── 球の死因イベント → 経済確定 ──
    通常: heso/plus=スタート(1/33 or 天井確定)。drain/in/timeout=ハズレ(静粛)。
-   右打ち: in(密封コリドー返球)=視覚(fxは当選時)。経済は発射時に確定済み。*/
+   go / fair = 通過型 sensor（玉は消えない）。go で FAIR START カウンタを進める。
+   右打ち: chucker(電チュー)=返球。経済は発射時に確定済み。*/
 function resolvePachEvent(ev) {
   const b = ev.ball, res = b ? b.res : null;
   if (!res) return;
   const P = CONFIG.pachinko, s = state.pachinko.session;
-  if (res.mode === 'right') {
-    if (res.win && (ev.type === 'in' || ev.type === 'timeout')) setFxFromRes(res, rankById(res.rankId || 'bronze'));
-    pc.pops.push({ x: ev.x, y: Math.max(24, ev.y - 12), t: 0, text: '返球', color: '#4cc9f0', size: 12 });
+  if (ev.type === 'go') {            // GOスルー通過 = FAIR START カウンタの目
+    if (res.mode !== 'left') return; // 右打ち(電チュー)は FAIR ルートを素通り
+    pc.fairCycle = (pc.fairCycle + 1) % 5;      // 0..4 を機械的に進め、4→0 の目で仕分け
+    b.rotorRoute = (pc.fairCycle === 0);        // 5の倍数目だけ回転体ルートへ確定
+    pc.pops.push({ x: ev.x, y: ev.y - 14, t: 0, text: b.rotorRoute ? 'FAIR ROTOR' : ('FAIR ' + (pc.fairCycle)), color: b.rotorRoute ? '#ffd166' : 'rgba(207,228,255,.6)', size: 10 });
     return;
   }
+  if (ev.type === 'fair') {          // カウンター通過（視覚のみ・配分は go で確定済み）
+    if (b.rotorRoute) pc.pops.push({ x: ev.x, y: ev.y + 20, t: 0, text: '→ ROTOR', color: '#ffd166', size: 9 });
+    return;
+  }
+  if (res.mode === 'right') {
+    if (res.win && (ev.type === 'chucker' || ev.type === 'in' || ev.type === 'timeout')) setFxFromRes(res, rankById(res.rankId || 'bronze'));
+    if (ev.type === 'chucker' || ev.type === 'in') pc.pops.push({ x: ev.x, y: Math.max(24, ev.y - 12), t: 0, text: '返球', color: '#4cc9f0', size: 12 });
+    return;
+  }
+  if (ev.type === 'chucker') return;  // 左打ち中の電チューは閉じている＝入賞なし（静粛なハズレ）
   const isStart = (ev.type === 'heso' || ev.type === 'plus');
   if (!isStart) return; // drain / in(到達不能) / timeout = ハズレ(静粛)
   const e = getPachEcon(b.fg);
@@ -265,8 +294,33 @@ function pachinkoRender() {
   const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
   // 板背景（夜空=深夜の青紫）
   c.fillStyle = '#161024'; c.fillRect(0, 0, W, H);
-  // 密封コリドー(右)内部グロー(inSes=赤)
-  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(327.5, 166, 20, 454);
+  // 大画面(実機の上部大型LCD = 夜空帯)。釘盤より先に描く→釘盤の玉/部品が常に手前。
+  {
+    const s = CG.screen;
+    const gr = c.createLinearGradient(0, s.y, 0, s.y + s.h);
+    gr.addColorStop(0, '#0a1030'); gr.addColorStop(1, '#14244f');
+    c.fillStyle = gr; c.fillRect(s.x, s.y, s.w, s.h);
+    c.save(); c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
+    const t0 = pc.rot * 0.35;
+    for (const st of PC_STARS) { c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13)); c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill(); }
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(207,228,255,0.35)'; c.font = '700 11px sans-serif'; c.textAlign = 'right';
+    c.fillText('SAO', s.x + s.w - 8, s.y + 16);
+    c.restore();
+    c.strokeStyle = '#2a3358'; c.lineWidth = 2; c.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
+  }
+  // 釘盤帯(LCD の下の帯)の地色 + LCD との境界枠
+  {
+    const ft = CG.fieldTop != null ? CG.fieldTop : (CG.screen.y + CG.screen.h);
+    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(8, ft + 2, W - 16, PC_TRAY_TOP - ft - 4);
+    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(8.5, ft + 2.5, W - 17, PC_TRAY_TOP - ft - 5);
+    c.strokeStyle = 'rgba(125,143,191,0.35)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(8, ft + 6.5); c.lineTo(W - 8, ft + 6.5); c.stroke();   // LCD 枠との二重線
+    c.fillStyle = 'rgba(207,228,255,.45)'; c.font = '700 9px sans-serif'; c.textAlign = 'left';
+    c.fillText('釘盤', 14, ft + 14);
+  }
+  // 発射レーン(右・x=327.5..347.5)内部グロー(inSes=赤)
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(327.5, 248, 20, 390);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -283,21 +337,6 @@ function pachinkoRender() {
     if (gold) { g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#e8b934'); }
     else { g.addColorStop(0, '#f8faff'); g.addColorStop(1, '#9aa6cc'); }
     c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, br, 0, PC_TAU); c.fill();
-  }
-  // 大画面(夜空帯)+星+SAO
-  {
-    const s = CG.screen;
-    const gr = c.createLinearGradient(0, s.y, 0, s.y + s.h);
-    gr.addColorStop(0, '#0a1030'); gr.addColorStop(1, '#14244f');
-    c.fillStyle = gr; c.fillRect(s.x, s.y, s.w, s.h);
-    c.save(); c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
-    const t0 = pc.rot * 0.35;
-    for (const st of PC_STARS) { c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13)); c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill(); }
-    c.globalAlpha = 1;
-    c.fillStyle = 'rgba(207,228,255,0.35)'; c.font = '700 11px sans-serif'; c.textAlign = 'right';
-    c.fillText('SAO', s.x + s.w - 8, s.y + 16);
-    c.restore();
-    c.strokeStyle = '#2a3358'; c.lineWidth = 2; c.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
   }
   // 出玉トレー帯+dots
   c.fillStyle = '#0d0f1e'; c.fillRect(CG.tray.margin, PC_TRAY_TOP, W - CG.tray.margin * 2, CG.tray.bandH);
@@ -384,9 +423,22 @@ function drawPcPart(c, part) {
     c.stroke();
   } else if (part.kind === 'plus' || part.kind === 'mouth' || part.kind === 'hole') {
     c.translate(part.x, part.y); c.rotate((part.rot || 0) * PC_D2R);
-    c.fillStyle = v.fill || 'rgba(80,220,120,0.3)'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
-    if (v.stroke) { c.strokeStyle = v.stroke; c.lineWidth = v.lineWidth || 1; c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h); }
-    if (v.label) { c.fillStyle = v.stroke || 'rgba(238,241,251,.7)'; c.font = '7px sans-serif'; c.textAlign = 'center'; c.fillText(v.label, 0, -part.h / 2 - 3); }
+    if (ph.passthrough) {
+      // 通過型 sensor（GOスルー / FAIR STARTカウンター）= 塞がずに「口」として開く。
+      // 塗り潰さない + 明るい破線枠 + 外側ラベル で釘盤の壁钉と区別する。
+      c.setLineDash([4, 3]); c.strokeStyle = v.stroke || '#7fd4ff'; c.lineWidth = 2;
+      c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h);
+      c.setLineDash([]);
+      c.fillStyle = v.stroke || '#7fd4ff';
+      c.fillRect(-part.w / 2, -part.h / 2, 6, 3); c.fillRect(part.w / 2 - 6, -part.h / 2, 6, 3); // 口の上下バイト
+      c.fillRect(-part.w / 2, part.h / 2 - 3, 6, 3); c.fillRect(part.w / 2 - 6, part.h / 2 - 3, 6, 3);
+      c.font = '700 8px sans-serif'; c.textAlign = 'center';
+      c.fillText(v.label || '', 0, -part.h / 2 - 4);
+    } else {
+      c.fillStyle = v.fill || 'rgba(80,220,120,0.3)'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
+      if (v.stroke) { c.strokeStyle = v.stroke; c.lineWidth = v.lineWidth || 1; c.strokeRect(-part.w / 2, -part.h / 2, part.w, part.h); }
+      if (v.label) { c.fillStyle = v.stroke || 'rgba(238,241,251,.7)'; c.font = '7px sans-serif'; c.textAlign = 'center'; c.fillText(v.label, 0, -part.h / 2 - 3); }
+    }
   } else {
     c.translate(part.x, part.y); c.rotate((part.rot || 0) * PC_D2R);
     c.fillStyle = v.fill || 'rgba(255,255,255,0.1)'; c.fillRect(-part.w / 2, -part.h / 2, part.w, part.h);
@@ -410,18 +462,29 @@ function drawPcRotor(c, r, visRot) {
   const rx = r.rx, ry = r.ry;
   c.save(); c.globalAlpha = v.opacity != null ? v.opacity : 1;
   c.save(); c.translate(r.x, r.y); c.rotate(visRot); c.scale(1, ry / rx);
-  c.fillStyle = v.fill || 'rgba(255,180,60,0.35)'; c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.fill();
-  c.strokeStyle = v.stroke || '#ffb43c'; c.lineWidth = (v.lineWidth || 2) * rx / ry; c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.stroke();
+  // 穴輪として描く: 円盤を塗り潰さない（中身の詰まった茶色い円盤に見えた対策）。
+  // 薄い下地 + 太いリム + 内周 + ハブだけ。穴はこの後 bg 色で抜く。
+  c.fillStyle = 'rgba(255,180,60,0.08)'; c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.fill();
+  c.strokeStyle = v.stroke || '#ffb43c'; c.lineWidth = (v.lineWidth || 2) + 3;
+  c.beginPath(); c.arc(0, 0, rx, 0, PC_TAU); c.stroke();
+  c.lineWidth = 1; c.strokeStyle = 'rgba(255,180,60,0.55)';
+  c.beginPath(); c.arc(0, 0, rx * r.holeDist - (r.holeR != null ? r.holeR : 6), 0, PC_TAU); c.stroke();
+  c.beginPath(); c.arc(0, 0, rx * r.holeDist + (r.holeR != null ? r.holeR : 6), 0, PC_TAU); c.stroke();
+  c.fillStyle = 'rgba(12,16,38,0.9)'; c.beginPath(); c.arc(0, 0, 9, 0, PC_TAU); c.fill();
+  c.strokeStyle = 'rgba(255,180,60,0.7)'; c.beginPath(); c.arc(0, 0, 9, 0, PC_TAU); c.stroke();
   c.restore();
   const cr = Math.cos(visRot), sr = Math.sin(visRot);
+  const hr = r.holeR != null ? r.holeR : 4;      // 穴の実半径(板JSON holeR)。等間隔・等寸の穴輪
   for (let i = 0; i < r.holes; i++) {
     const th = i * PC_TAU / r.holes;
     const lx = Math.cos(th) * rx * r.holeDist, ly = Math.sin(th) * ry * r.holeDist;
     const sx = r.x + lx * cr - ly * sr, sy = r.y + lx * sr + ly * cr;
     const isStart = r.orange.indexOf(i) >= 0;
-    c.fillStyle = isStart ? 'rgba(255,209,102,0.85)' : 'rgba(12,16,38,0.9)';
-    c.beginPath(); c.arc(sx, sy, 4, 0, PC_TAU); c.fill();
-    if (isStart) { c.strokeStyle = '#ffb43c'; c.lineWidth = 1.5; c.beginPath(); c.arc(sx, sy, 6, 0, PC_TAU); c.stroke(); }
+    c.fillStyle = isStart ? 'rgba(255,209,102,0.85)' : '#161024';   // 穴は bg 色で「抜く」
+    c.beginPath(); c.arc(sx, sy, hr * 0.6, 0, PC_TAU); c.fill();
+    c.strokeStyle = isStart ? '#ffb43c' : 'rgba(255,180,60,0.5)'; c.lineWidth = isStart ? 1.5 : 1;
+    c.beginPath(); c.arc(sx, sy, hr * 0.6, 0, PC_TAU); c.stroke();
+    if (isStart) { c.strokeStyle = '#ffb43c'; c.lineWidth = 1; c.beginPath(); c.arc(sx, sy, hr, 0, PC_TAU); c.stroke(); }
   }
   c.restore();
   if (v.label) { c.fillStyle = 'rgba(207,228,255,.4)'; c.font = '8px sans-serif'; c.textAlign = 'center'; c.fillText(v.label, r.x, r.y + ry + 12); }

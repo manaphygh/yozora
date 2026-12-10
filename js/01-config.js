@@ -123,7 +123,10 @@ const CONFIG = {
     // 台レイアウト（実機風: 下中央発射 → 上 FAIR START回転体 → 直下 HEART。実物理 PachinkoPhysics + SAO夜空板が経済を駆動。
     // guide/lip・2口dest は実機構造で表現 → 座標は板 JSON(SAO_BOARD_V2) 管理。見た目変更は __game で検証）
     geo: {
-      screen: { x: 60, y: 42, w: 240, h: 52 },  // 大画面（夜空帯。セッション帯8..40 と rotor96..128 のあいだ）
+      // 大画面（実機と同じく上部が大型LCD。全面640の約1/3 = 40..204）
+      // 釘盤帯 = y 210..640（430px）。session 帯 6..38 の直下、釘盤の直上。
+      screen: { x: 6, y: 40, w: 348, h: 164 },
+      fieldTop: 204,               // 釘盤帯の上限（=screen 下端。render の境界枠）
       trayTop: 587,
       tray: { margin: 8, bandH: 38, dots: { cols: 50, dx: 6.8, ox: 14, oy: 14, rowH: 8, r: 2.6, maxRow: 38 } },
       pop: { rise: 26, life: 1.1 },
