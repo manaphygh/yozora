@@ -29,7 +29,7 @@ SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 20261210
 G = 9500.0
 BALL_R = 7.0
 DRAG = 0.12
-LAUNCH_X, LAUNCH_Y = 337.0, 618.0
+LAUNCH_X, LAUNCH_Y = 26.0, 590.0  # task6: 左レーン中心。カプセル化でレーン底が上がった（旧 23,618）
 LAUNCH_V, LAUNCH_VJIT, LAUNCH_XJIT = 4200.0, 100.0, 2.5
 STALL_SPEED, STALL_TIME, STALL_KICK = 45.0, 1.6, (160.0, 300.0)
 MAX_LIFE = 25.0
@@ -340,10 +340,11 @@ def main():
                     break
                 if b["py"] < s[3]:
                     tag = s[7]
-                    if len(s) > 9 and s[9]:      # closedLeft: 左打ち中は閉じた電チュー（跳ね返す・始動しない）
-                        b["y"] = s[3] - s[5] / 2 - BALL_R - 0.5
-                        if b["vy"] > 0:
-                            b["vy"] = -b["vy"] * 0.35
+                    if len(s) > 9 and s[9]:      # closedLeft: 左打ち中は閉じた電チュー（口から押し上げ・横へ払い出す）
+                        b["y"] = s[3] - s[5] / 2 - BALL_R - 1.0
+                        b["vy"] = -(120 + random.random() * 120)
+                        side = -1 if b["x"] < s[2] else 1
+                        b["vx"] += side * (150 + random.random() * 130)
                         detail["ch_closed"] = detail.get("ch_closed", 0) + 1
                         continue
                     if tag == "go":

@@ -60,6 +60,10 @@ const CONFIG = {
     // 保留消化の律速 = effectMs（normal 1600ms）。消化時に当否ロールと演出が走る。
     launchRate: 4.2,
     resMax: 4,
+    // デバッグフラグ（task6）: true で発射は玉を消費せず残数チェックもしない。
+    //   状態(state)ではなく設定側に置く → state.resources.smartBall に Infinity を入れず save は壊れない。
+    //   産出側（スマートボール層）・オフライン経済の数値は変えない。
+    infiniteBalls: true,
     // ═ e SAO アリシゼーション 夜空（京楽・実機構造を継承。確率は本ゲームテンポへ再キャリブ）══
     // 実機: 通常時1/199.9・フェアスタート(5玉に1玉が回転体→1/3ヘソ)・右打ち1/51.6・
     //       300-A(SRへ)48.5% / 300-B 50% / 3000〜9000(Epilogue)1.5%・SR ST53・WoU ST70・天井なし。
@@ -132,7 +136,8 @@ const CONFIG = {
     geo: {
       // 大画面（実機と同じく上部が大型LCD。全面640の約1/3 = 40..204）
       // 釘盤帯 = y 210..640（430px）。session 帯 6..38 の直下、釘盤の直上。
-      screen: { x: 6, y: 40, w: 348, h: 164 },
+      // 大画面（実機と同じく上部が大型LCD）。task6-A: カプセル枠の内縁(x12..348)に収める。
+      screen: { x: 14, y: 40, w: 332, h: 164 },
       fieldTop: 204,               // 釘盤帯の上限（=screen 下端。render の境界枠）
       trayTop: 587,
       tray: { margin: 8, bandH: 38, dots: { cols: 50, dx: 6.8, ox: 14, oy: 14, rowH: 8, r: 2.6, maxRow: 38 } },

@@ -577,9 +577,12 @@ PachinkoPhysics.prototype.hitSensor = function (b, s) {
   if (b._inS === s) return; // already inside (no re-trigger)
   b._inS = s;
   // closedLeft: 左打ち中は閉じている電チュー（特図1では開かない）。始動せず跳ね返す。
+  //   縦だけ殺すと受け皿（導き壁）の中で往復して滞留するので、横へ押し出して戻り道へ落とす。
   if (s.closedLeft && b.mode === 'left') {
-    b.y = s.y - s.h / 2 - this.ballR - 0.5;
-    if (b.vy > 0) b.vy = -b.vy * 0.35;
+    b.y = s.y - s.h / 2 - this.ballR - 1;
+    b.vy = -(120 + this.rng() * 120);                 // 口から押し上げる（口の上で往復して滞留させない）
+    const side = b.x < s.x ? -1 : 1;
+    b.vx += side * (150 + this.rng() * 130);          // 口の外（戻り道側）へ払い出す
     this.events.push({ type: 'chclosed', x: b.x, y: b.y, t: this.t, mode: b.mode, ball: b });
     return;
   }

@@ -23,11 +23,12 @@ let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars 
 // pc.resTimer = 保留消化の残り時間 ms（演出時間が回転の律速）
 const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }; // 台上玉 = PC_PHYS.balls
 
-/* ── 物理オプション（task4: 実機 layout = 右下レーン打ち出し）──
-   launchX/rightX = レーン中心 x=337.5（wj=325 / wk=350 の間）。左打ち・右打ちとも同じレーンを使う。
-   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値。drag+壁衝突損失で
-     3400 では約45%が上がり切れずレーン底 dq へ落下（GO通過 27.7%）。
-     4200 / jit 100 で GO通過率 97.5%（tools/sim.ps1 1000球 実測）。
+/* ── 物理オプション（task6 B: 板を水平ミラー → 左レーン打ち出し）──
+   launchX/rightX = 左レーン中心 x=22.5（wk=10 / wj=35 の間）。**左打ち・右打ちとも同じレーン**を使う。
+     選択理由: 右打ちだけを電チュー直入れにすると、天井リターン帯(wh/wq)と GO/FAIR の配線が
+     右打ちで無経路になり「FAIR 5玉に1玉」の機械構造と切り離される。実機も右打ちは同じ打ち出し口を
+     使う（特図2は電チュー側のゲートで受ける）ため、同じレーンへ打ち上げて盤面を流す構成を維持した。
+   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値（板のミラーで不変更）。
    flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
    stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
      [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
@@ -35,8 +36,8 @@ const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }
      当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
      → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 337, launchY: 618,
-  rightX: 337, rightV: 3800,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 26, launchY: 590,
+  rightX: 26, rightV: 3800,
   stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
   PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
@@ -146,10 +147,14 @@ function launchPachPhys(foreground) {
   const P = CONFIG.pachinko;
   if (!P.enabled || !PC_PHYS) return null;
   const ses = state.pachinko.session;
-  if (state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ→待機
-  state.pachinko.idle = false;
-  state.resources.smartBall -= 1;
-  const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
+  if (!P.infiniteBalls) {                                  // デバッグ: infiniteBalls=true なら玉を消費しない
+    if (state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ→待機
+    state.pachinko.idle = false;
+    state.resources.smartBall -= 1;
+  } else {
+    state.pachinko.idle = false;
+  }
+  const inSes = isRightSession();
   const b = PC_PHYS.launch(inSes ? 'right' : 'left');
   b.res = { fired: true, mode: inSes ? 'right' : 'left', win: false, floorHit: false, route: 'free',
     rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
@@ -299,7 +304,7 @@ function pachinkoUpdate(dt, input) {
   pc.fireAccum += P.launchRate * dt;
   while (pc.fireAccum >= 1) {
     if (PC_PHYS.balls.length >= P.maxBalls) { pc.fireAccum = 1; break; } // 台上満杯→発射保留
-    if (state.resources.smartBall < 1) { pc.fireAccum = Math.min(pc.fireAccum, 1); break; } // 玉切れ保持
+    if (!P.infiniteBalls && state.resources.smartBall < 1) { pc.fireAccum = Math.min(pc.fireAccum, 1); break; } // 玉切れ保持
     // 右打ちで保留が満杯 = 電チューが消化しきれない。実機同様 打ち出しを止めて玉を節約する
     // （止めないと 4.2玉/s が無駄玉になり ST の投資が実機(≈1玉/回転)から大きく外れる）
     if (isRightSession() && (state.pachinko.reserves || []).length >= P.resMax) { pc.fireAccum = 1; break; }
@@ -320,6 +325,40 @@ function pachinkoUpdate(dt, input) {
 }
 
 /* ═══════════════════════ 描画（view=見た目。部品は板JSONを直接描画）═══════════════════════ */
+/* ── 筐体内枠（実機のプラ枠）task6 A: 盤の論理サイズ 360x640 は変更せず、描画のみで枠を出す。
+   CSS 側(#boardWrap)のカプセル額縁と重ねることで、上下ラウンドした筐体の内側嵌め込みを表現する。
+   物理壁 w1..w4 は x 0..8 / 352..360 / y 0..8 / 632..640 なので、枠幅 5 は遊び field を侵食しない。
+   ★task6 退行の直接原因（実測・修正済み）: roundRectPath が内部で beginPath() を呼んでいたため、
+     外周パスが失われ fill('evenodd') が「内側の四角全体」を枠色で塗り潰していた（＝盤面が真っ暗で
+     無描画に見えた。ロジックは動く／console エラーなし）。→ パス開始は呼び出し側の責務に変更。*/
+function roundRectPath(c, x, y, w, h, rTop, rBot) {
+  c.moveTo(x + rTop, y);
+  c.lineTo(x + w - rTop, y); c.quadraticCurveTo(x + w, y, x + w, y + rTop);
+  c.lineTo(x + w, y + h - rBot); c.quadraticCurveTo(x + w, y + h, x + w - rBot, y + h);
+  c.lineTo(x + rBot, y + h); c.quadraticCurveTo(x, y + h, x, y + h - rBot);
+  c.lineTo(x, y + rTop); c.quadraticCurveTo(x, y, x + rTop, y);
+  c.closePath();
+}
+function drawPcCabinetFrame(c, W, H) {
+  // 物理轮廓と同一曲率: 弧 kTL/kTR/kBR/kBL = 中心(46,46)(314,46)(314,594)(46,594) R30 thickness8
+  //   → 枠の帯は「外側: (4,4,352,632) r34」「内側: (12,12,336,616) r26」の環。CSS 側は形を決めずに角丸だけ寄せる。
+  const oX = 4, oY = 4, oW = W - 8, oH = H - 8, oR = 34;
+  const iX = 12, iY = 12, iW = W - 24, iH = H - 24, iR = 26;
+  c.save();
+  const gr = c.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#3a4667'); gr.addColorStop(0.5, '#232c47'); gr.addColorStop(1, '#161d31');
+  c.beginPath();                             // 外周 + 内周（evenodd で額縁の環のみを塗る）
+  roundRectPath(c, oX, oY, oW, oH, oR, oR);
+  roundRectPath(c, iX, iY, iW, iH, iR, iR);
+  c.fillStyle = gr; c.fill('evenodd');
+  c.beginPath();                             // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
+  roundRectPath(c, iX - 0.5, iY - 0.5, iW + 1, iH + 1, iR, iR);
+  c.strokeStyle = 'rgba(143,160,200,0.55)'; c.lineWidth = 1; c.stroke();
+  c.beginPath();                             // 外側の艶
+  roundRectPath(c, oX - 0.5, oY - 0.5, oW + 1, oH + 1, oR, oR);
+  c.strokeStyle = 'rgba(255,255,255,0.10)'; c.stroke();
+  c.restore();
+}
 function pachinkoRender() {
   const c = ctx;
   if (!PC_PHYS) return;
@@ -348,15 +387,15 @@ function pachinkoRender() {
   // 釘盤帯(LCD の下の帯)の地色 + LCD との境界枠
   {
     const ft = CG.fieldTop != null ? CG.fieldTop : (CG.screen.y + CG.screen.h);
-    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(8, ft + 2, W - 16, PC_TRAY_TOP - ft - 4);
-    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(8.5, ft + 2.5, W - 17, PC_TRAY_TOP - ft - 5);
+    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(12, ft + 2, W - 24, PC_TRAY_TOP - ft - 4);
+    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(12.5, ft + 2.5, W - 25, PC_TRAY_TOP - ft - 5);
     c.strokeStyle = 'rgba(125,143,191,0.35)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(8, ft + 6.5); c.lineTo(W - 8, ft + 6.5); c.stroke();   // LCD 枠との二重線
+    c.beginPath(); c.moveTo(12, ft + 6.5); c.lineTo(W - 12, ft + 6.5); c.stroke();   // LCD 枠との二重線
     c.fillStyle = 'rgba(207,228,255,.45)'; c.font = '700 9px sans-serif'; c.textAlign = 'left';
-    c.fillText('釘盤', 14, ft + 14);
+    c.fillText('釘盤', 18, ft + 14);
   }
-  // 発射レーン(右・x=327.5..347.5)内部グロー(inSes=赤)
-  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(327.5, 248, 20, 390);
+  // 発射レーン(左・x=12.5..32.5)内部グロー(inSes=赤)
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(12.5, 248, 20, 390);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -365,6 +404,14 @@ function pachinkoRender() {
   // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
   for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
   for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
+  // 道の目印（task6-B: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
+  c.font = '700 9px sans-serif'; c.textAlign = 'left';
+  c.fillStyle = 'rgba(127,212,255,.55)'; c.fillText('発射', 15, 574);
+  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 44, 232);
+  c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(34, 236); c.lineTo(52, 236); c.moveTo(48, 232); c.lineTo(52, 236); c.lineTo(48, 240); c.stroke();
+  c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
+  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 38, 598);
   // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
   const br = PC_PHYS.ballR;
   for (const b of PC_PHYS.balls) {
@@ -419,8 +466,8 @@ function pachinkoRender() {
       c.fillStyle = 'rgba(152,160,195,.6)'; c.font = 'bold 10px sans-serif'; c.textAlign = 'left'; c.fillText('通常', 16, 22);
     }
   }
-  // 玉切れ表示
-  if (state.resources.smartBall < 1) {
+  // 玉切れ表示（infiniteBalls デバッグ中は出さない）
+  if (!P.infiniteBalls && state.resources.smartBall < 1) {
     c.fillStyle = '#ef476f'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
     c.fillText('玉切れ（補充中…）', W * 0.25, 110);
   }
@@ -431,6 +478,7 @@ function pachinkoRender() {
     c.fillText(p.text, p.x, p.y - Math.max(0, p.t) * CG.pop.rise);
     c.globalAlpha = 1;
   }
+  drawPcCabinetFrame(c, W, H);   // 筐体内枠（最前面。物理 field は侵食しない）
 }
 
 /* ── 板部品描画(kind 別・view=見た目) ── */

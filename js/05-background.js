@@ -34,11 +34,11 @@ function tickSmartBall(ticks, r) {
 function launchPachEcon(foreground, r) {
   const P = CONFIG.pachinko;
   if (!P.enabled) return null;
-  if (state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ → 待機
+  if (!P.infiniteBalls && state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ → 待機
   const right = isRightSession();
   if (right && (state.pachinko.reserves || []).length >= P.resMax) return { fired: false, started: false }; // 電チュー満杯 → 打ち出し停止（玉節約）
   state.pachinko.idle = false;
-  state.resources.smartBall -= 1;                        // スマボ玉 → パチンコ（投資）
+  if (!P.infiniteBalls) state.resources.smartBall -= 1;    // スマボ玉 → パチンコ（投資）。産出側の数値は変更しない
   const e = getPachEcon(foreground);
   const startProb = right ? P.chuckerProb : e.hesoProb;
   const via = right ? 'chucker' : 'heso';

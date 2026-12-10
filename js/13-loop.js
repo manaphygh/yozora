@@ -30,8 +30,11 @@ function frame(now) {
 
 function resizeCanvas() {
   if (!canvas) return;
-  const rect = canvas.parentElement.getBoundingClientRect();
-  const scale = rect.width / PHYS.boardW;
+  // task6: #boardWrap に枠パディング（カプセル額縁）を入れたため、**親の rect ではなく canvas 自身の
+  // CSS 幅**（= 親のコンテンツ幅）でスケールを取る。こうすると boardH*scale の高さも元の比率のままになり、
+  // pointerdown の (ev.clientX-rect.left)/rect.width*boardW は枠の分だけズレない（同一 rect を使う）。
+  const w = canvas.getBoundingClientRect().width || canvas.parentElement.getBoundingClientRect().width;
+  const scale = w / PHYS.boardW;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.round(PHYS.boardW * scale * dpr));
   canvas.height = Math.max(1, Math.round(PHYS.boardH * scale * dpr));

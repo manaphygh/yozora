@@ -126,7 +126,8 @@ function refreshUpgradePanel() {
 function updateUi() {
   const e = getSmartEcon();
   const pool = document.getElementById('poolNum');
-  if (pool) pool.textContent = fmt(state.resources.smartBall);
+  // 発射テスト用デバッグ: infiniteBalls=true のときは残数を出さない（∞）。state には手を入れないので save は壊れない
+  if (pool) pool.textContent = CONFIG.pachinko.infiniteBalls ? '∞' : fmt(state.resources.smartBall);
   const rate = document.getElementById('poolRate');
   if (rate) rate.textContent = '+' + e.prodRate.toFixed(1) + '/s';
   const ts = document.getElementById('totalScore');
@@ -146,7 +147,8 @@ function updateUi() {
   }
   // バックグラウンド条
   const l1 = document.getElementById('bgLine1');
-  if (l1) l1.textContent = '●' + fmt(state.resources.smartBall) + '玉  +' + e.prodRate.toFixed(1) + '/s';
+  if (l1) l1.textContent = (CONFIG.pachinko.infiniteBalls ? '●∞玉（発射テスト: 消費なし）'
+    : '●' + fmt(state.resources.smartBall) + '玉') + '  +' + e.prodRate.toFixed(1) + '/s';
   const l2 = document.getElementById('bgLine2');
   if (l2) {
     const P = CONFIG.pachinko;

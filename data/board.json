@@ -4,29 +4,177 @@
     "active":  "pachinko",
     "boards":  {
                    "pachinko":  {
-                                    "name":  "sao-yozora-v3",
+                                    "name":  "sao-yozora-v5-capsule",
                                     "w":  360,
                                     "h":  640,
                                     "parts":  [
                                                   {
-                                                      "id":  "w1",
+                                                      "id":  "rgL",
                                                       "kind":  "wall",
-                                                      "x":  4,
-                                                      "y":  320,
-                                                      "w":  8,
-                                                      "h":  640,
-                                                      "rot":  0,
+                                                      "x":  44,
+                                                      "y":  530,
+                                                      "w":  4,
+                                                      "h":  28,
+                                                      "rot":  -18,
                                                       "visual":  {
-                                                                     "fill":  "#454f6b",
-                                                                     "stroke":  "#8fa0c8",
+                                                                     "fill":  "#4f5a78",
+                                                                     "stroke":  "rgba(0,0,0,0)",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
                                                                      "label":  ""
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
+                                                                      "w":  4,
+                                                                      "h":  28,
+                                                                      "restitution":  0.35,
+                                                                      "sensor":  false,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "rgR",
+                                                      "kind":  "wall",
+                                                      "x":  76,
+                                                      "y":  530,
+                                                      "w":  4,
+                                                      "h":  28,
+                                                      "rot":  18,
+                                                      "visual":  {
+                                                                     "fill":  "#4f5a78",
+                                                                     "stroke":  "rgba(0,0,0,0)",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  4,
+                                                                      "h":  28,
+                                                                      "restitution":  0.35,
+                                                                      "sensor":  false,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "kTL",
+                                                      "kind":  "curve",
+                                                      "x":  46,
+                                                      "y":  46,
+                                                      "w":  60,
+                                                      "h":  60,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "none",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  2,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "arc",
+                                                                      "radius":  30,
+                                                                      "thickness":  8,
+                                                                      "a0":  270,
+                                                                      "a1":  360,
+                                                                      "restitution":  0.35,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "kTR",
+                                                      "kind":  "curve",
+                                                      "x":  314,
+                                                      "y":  46,
+                                                      "w":  60,
+                                                      "h":  60,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "none",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  2,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "arc",
+                                                                      "radius":  30,
+                                                                      "thickness":  8,
+                                                                      "a0":  0,
+                                                                      "a1":  90,
+                                                                      "restitution":  0.35,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "kBR",
+                                                      "kind":  "curve",
+                                                      "x":  314,
+                                                      "y":  594,
+                                                      "w":  60,
+                                                      "h":  60,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "none",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  2,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "arc",
+                                                                      "radius":  30,
+                                                                      "thickness":  8,
+                                                                      "a0":  90,
+                                                                      "a1":  180,
+                                                                      "restitution":  0.35,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "kBL",
+                                                      "kind":  "curve",
+                                                      "x":  46,
+                                                      "y":  594,
+                                                      "w":  60,
+                                                      "h":  60,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "none",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  2,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "arc",
+                                                                      "radius":  30,
+                                                                      "thickness":  8,
+                                                                      "a0":  180,
+                                                                      "a1":  270,
+                                                                      "restitution":  0.35,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
+                                                      "id":  "w1",
+                                                      "kind":  "wall",
+                                                      "x":  8,
+                                                      "y":  320,
+                                                      "w":  8,
+                                                      "h":  624,
+                                                      "rot":  0,
+                                                      "visual":  {
+                                                                     "fill":  "#454f6b",
+                                                                     "stroke":  "#8fa0c8",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  "Frame"
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
                                                                       "w":  8,
-                                                                      "h":  640,
+                                                                      "h":  624,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
                                                                       "active":  true
@@ -35,22 +183,22 @@
                                                   {
                                                       "id":  "w2",
                                                       "kind":  "wall",
-                                                      "x":  356,
+                                                      "x":  352,
                                                       "y":  320,
                                                       "w":  8,
-                                                      "h":  640,
+                                                      "h":  624,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "#454f6b",
                                                                      "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  ""
+                                                                     "label":  "Frame"
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
                                                                       "w":  8,
-                                                                      "h":  640,
+                                                                      "h":  624,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
                                                                       "active":  true
@@ -60,8 +208,8 @@
                                                       "id":  "w3",
                                                       "kind":  "wall",
                                                       "x":  180,
-                                                      "y":  4,
-                                                      "w":  360,
+                                                      "y":  8,
+                                                      "w":  344,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
@@ -69,11 +217,11 @@
                                                                      "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  ""
+                                                                     "label":  "Frame"
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  360,
+                                                                      "w":  344,
                                                                       "h":  8,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
@@ -84,8 +232,8 @@
                                                       "id":  "w4",
                                                       "kind":  "wall",
                                                       "x":  180,
-                                                      "y":  636,
-                                                      "w":  360,
+                                                      "y":  632,
+                                                      "w":  344,
                                                       "h":  8,
                                                       "rot":  0,
                                                       "visual":  {
@@ -93,11 +241,11 @@
                                                                      "stroke":  "#8fa0c8",
                                                                      "lineWidth":  1,
                                                                      "opacity":  1,
-                                                                     "label":  ""
+                                                                     "label":  "Frame"
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  360,
+                                                                      "w":  344,
                                                                       "h":  8,
                                                                       "restitution":  0.35,
                                                                       "sensor":  false,
@@ -107,10 +255,10 @@
                                                   {
                                                       "id":  "wj",
                                                       "kind":  "wall",
-                                                      "x":  325,
-                                                      "y":  451,
+                                                      "x":  35,
+                                                      "y":  433,
                                                       "w":  5,
-                                                      "h":  374,
+                                                      "h":  338,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "#454f6b",
@@ -122,7 +270,7 @@
                                                       "physics":  {
                                                                       "shape":  "rect",
                                                                       "w":  5,
-                                                                      "h":  374,
+                                                                      "h":  338,
                                                                       "restitution":  0.15,
                                                                       "sensor":  false,
                                                                       "active":  true
@@ -131,10 +279,10 @@
                                                   {
                                                       "id":  "wk",
                                                       "kind":  "wall",
-                                                      "x":  350,
-                                                      "y":  421,
+                                                      "x":  10,
+                                                      "y":  402,
                                                       "w":  5,
-                                                      "h":  438,
+                                                      "h":  400,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "#454f6b",
@@ -146,7 +294,7 @@
                                                       "physics":  {
                                                                       "shape":  "rect",
                                                                       "w":  5,
-                                                                      "h":  438,
+                                                                      "h":  400,
                                                                       "restitution":  0.15,
                                                                       "sensor":  false,
                                                                       "active":  true
@@ -155,7 +303,7 @@
                                                   {
                                                       "id":  "wh",
                                                       "kind":  "wall",
-                                                      "x":  293,
+                                                      "x":  67.0,
                                                       "y":  200,
                                                       "w":  114,
                                                       "h":  6,
@@ -179,11 +327,11 @@
                                                   {
                                                       "id":  "wg",
                                                       "kind":  "wall",
-                                                      "x":  332,
+                                                      "x":  28.0,
                                                       "y":  222,
                                                       "w":  46,
                                                       "h":  5,
-                                                      "rot":  40,
+                                                      "rot":  -40,
                                                       "visual":  {
                                                                      "fill":  "#6f86ad",
                                                                      "stroke":  "#8fa0c8",
@@ -203,11 +351,11 @@
                                                   {
                                                       "id":  "wq",
                                                       "kind":  "wall",
-                                                      "x":  282,
+                                                      "x":  78.0,
                                                       "y":  250,
                                                       "w":  80,
                                                       "h":  6,
-                                                      "rot":  -6,
+                                                      "rot":  6,
                                                       "visual":  {
                                                                      "fill":  "#5a6c8a",
                                                                      "stroke":  "#8fa0c8",
@@ -227,7 +375,7 @@
                                                   {
                                                       "id":  "c6",
                                                       "kind":  "curve",
-                                                      "x":  240,
+                                                      "x":  120.0,
                                                       "y":  252,
                                                       "w":  40,
                                                       "h":  40,
@@ -243,8 +391,8 @@
                                                                       "shape":  "arc",
                                                                       "radius":  20,
                                                                       "thickness":  5,
-                                                                      "a0":  180,
-                                                                      "a1":  270,
+                                                                      "a0":  270.0,
+                                                                      "a1":  360.0,
                                                                       "restitution":  0.35,
                                                                       "active":  true
                                                                   }
@@ -252,7 +400,7 @@
                                                   {
                                                       "id":  "go",
                                                       "kind":  "mouth",
-                                                      "x":  272,
+                                                      "x":  88.0,
                                                       "y":  246,
                                                       "w":  66,
                                                       "h":  48,
@@ -277,7 +425,7 @@
                                                   {
                                                       "id":  "fair",
                                                       "kind":  "mouth",
-                                                      "x":  224,
+                                                      "x":  136.0,
                                                       "y":  268,
                                                       "w":  46,
                                                       "h":  16,
@@ -302,7 +450,7 @@
                                                   {
                                                       "id":  "rotor",
                                                       "kind":  "rotor",
-                                                      "x":  180,
+                                                      "x":  180.0,
                                                       "y":  300,
                                                       "w":  88,
                                                       "h":  88,
@@ -338,7 +486,7 @@
                                                   {
                                                       "id":  "mc",
                                                       "kind":  "mouth",
-                                                      "x":  180,
+                                                      "x":  180.0,
                                                       "y":  378,
                                                       "w":  24,
                                                       "h":  22,
@@ -362,31 +510,7 @@
                                                   {
                                                       "id":  "wa",
                                                       "kind":  "wall",
-                                                      "x":  152,
-                                                      "y":  360,
-                                                      "w":  4,
-                                                      "h":  34,
-                                                      "rot":  -10,
-                                                      "visual":  {
-                                                                     "fill":  "#4f5a78",
-                                                                     "stroke":  "rgba(0,0,0,0)",
-                                                                     "lineWidth":  1,
-                                                                     "opacity":  1,
-                                                                     "label":  ""
-                                                                 },
-                                                      "physics":  {
-                                                                      "shape":  "rect",
-                                                                      "w":  4,
-                                                                      "h":  34,
-                                                                      "restitution":  0.35,
-                                                                      "sensor":  false,
-                                                                      "active":  true
-                                                                  }
-                                                  },
-                                                  {
-                                                      "id":  "wb",
-                                                      "kind":  "wall",
-                                                      "x":  208,
+                                                      "x":  208.0,
                                                       "y":  360,
                                                       "w":  4,
                                                       "h":  34,
@@ -408,9 +532,33 @@
                                                                   }
                                                   },
                                                   {
+                                                      "id":  "wb",
+                                                      "kind":  "wall",
+                                                      "x":  152.0,
+                                                      "y":  360,
+                                                      "w":  4,
+                                                      "h":  34,
+                                                      "rot":  -10,
+                                                      "visual":  {
+                                                                     "fill":  "#4f5a78",
+                                                                     "stroke":  "rgba(0,0,0,0)",
+                                                                     "lineWidth":  1,
+                                                                     "opacity":  1,
+                                                                     "label":  ""
+                                                                 },
+                                                      "physics":  {
+                                                                      "shape":  "rect",
+                                                                      "w":  4,
+                                                                      "h":  34,
+                                                                      "restitution":  0.35,
+                                                                      "sensor":  false,
+                                                                      "active":  true
+                                                                  }
+                                                  },
+                                                  {
                                                       "id":  "plus",
                                                       "kind":  "plus",
-                                                      "x":  70,
+                                                      "x":  290.0,
                                                       "y":  300,
                                                       "w":  20,
                                                       "h":  12,
@@ -433,7 +581,7 @@
                                                   {
                                                       "id":  "ch",
                                                       "kind":  "mouth",
-                                                      "x":  300,
+                                                      "x":  60.0,
                                                       "y":  576,
                                                       "w":  26,
                                                       "h":  22,
@@ -458,9 +606,9 @@
                                                   {
                                                       "id":  "dn",
                                                       "kind":  "hole",
-                                                      "x":  90,
+                                                      "x":  252,
                                                       "y":  614,
-                                                      "w":  150,
+                                                      "w":  136,
                                                       "h":  28,
                                                       "rot":  0,
                                                       "visual":  {
@@ -472,7 +620,7 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  150,
+                                                                      "w":  136,
                                                                       "h":  28,
                                                                       "drainTag":  "drain",
                                                                       "sensor":  true,
@@ -482,9 +630,9 @@
                                                   {
                                                       "id":  "do",
                                                       "kind":  "hole",
-                                                      "x":  248,
+                                                      "x":  98,
                                                       "y":  614,
-                                                      "w":  108,
+                                                      "w":  110,
                                                       "h":  28,
                                                       "rot":  0,
                                                       "visual":  {
@@ -496,7 +644,7 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  108,
+                                                                      "w":  110,
                                                                       "h":  28,
                                                                       "drainTag":  "drain",
                                                                       "sensor":  true,
@@ -506,10 +654,10 @@
                                                   {
                                                       "id":  "dq",
                                                       "kind":  "hole",
-                                                      "x":  337,
-                                                      "y":  630,
+                                                      "x":  26,
+                                                      "y":  606,
                                                       "w":  18,
-                                                      "h":  12,
+                                                      "h":  16,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "rgba(20,20,30,0.7)",
@@ -521,7 +669,7 @@
                                                       "physics":  {
                                                                       "shape":  "rect",
                                                                       "w":  18,
-                                                                      "h":  12,
+                                                                      "h":  16,
                                                                       "drainTag":  "drain",
                                                                       "sensor":  true,
                                                                       "active":  true
@@ -530,8 +678,8 @@
                                                   {
                                                       "id":  "launcher",
                                                       "kind":  "flipper",
-                                                      "x":  337,
-                                                      "y":  620,
+                                                      "x":  26,
+                                                      "y":  596,
                                                       "w":  18,
                                                       "h":  4,
                                                       "rot":  0,
@@ -549,7 +697,7 @@
                                                                       "pivot":  0.5,
                                                                       "baseAngle":  0,
                                                                       "maxAngle":  60,
-                                                                      "dir":  1,
+                                                                      "dir":  -1,
                                                                       "state":  0,
                                                                       "restitution":  0.5,
                                                                       "oneway":  null,
@@ -560,7 +708,7 @@
                                                   {
                                                       "id":  "p1",
                                                       "kind":  "peg",
-                                                      "x":  246,
+                                                      "x":  114.0,
                                                       "y":  282,
                                                       "w":  8,
                                                       "h":  8,
@@ -583,7 +731,7 @@
                                                   {
                                                       "id":  "p2",
                                                       "kind":  "peg",
-                                                      "x":  250,
+                                                      "x":  110.0,
                                                       "y":  318,
                                                       "w":  8,
                                                       "h":  8,
@@ -606,7 +754,7 @@
                                                   {
                                                       "id":  "p3",
                                                       "kind":  "peg",
-                                                      "x":  244,
+                                                      "x":  116.0,
                                                       "y":  352,
                                                       "w":  8,
                                                       "h":  8,
@@ -629,7 +777,7 @@
                                                   {
                                                       "id":  "p4",
                                                       "kind":  "peg",
-                                                      "x":  270,
+                                                      "x":  90.0,
                                                       "y":  300,
                                                       "w":  8,
                                                       "h":  8,
@@ -652,7 +800,7 @@
                                                   {
                                                       "id":  "p5",
                                                       "kind":  "peg",
-                                                      "x":  292,
+                                                      "x":  68.0,
                                                       "y":  276,
                                                       "w":  8,
                                                       "h":  8,
@@ -675,7 +823,7 @@
                                                   {
                                                       "id":  "p6",
                                                       "kind":  "peg",
-                                                      "x":  296,
+                                                      "x":  64.0,
                                                       "y":  322,
                                                       "w":  8,
                                                       "h":  8,
@@ -698,7 +846,7 @@
                                                   {
                                                       "id":  "p7",
                                                       "kind":  "peg",
-                                                      "x":  272,
+                                                      "x":  88.0,
                                                       "y":  342,
                                                       "w":  8,
                                                       "h":  8,
@@ -721,7 +869,7 @@
                                                   {
                                                       "id":  "p8",
                                                       "kind":  "peg",
-                                                      "x":  290,
+                                                      "x":  70.0,
                                                       "y":  366,
                                                       "w":  8,
                                                       "h":  8,
@@ -744,7 +892,7 @@
                                                   {
                                                       "id":  "p9",
                                                       "kind":  "peg",
-                                                      "x":  138,
+                                                      "x":  222.0,
                                                       "y":  392,
                                                       "w":  8,
                                                       "h":  8,
@@ -767,7 +915,7 @@
                                                   {
                                                       "id":  "p10",
                                                       "kind":  "peg",
-                                                      "x":  222,
+                                                      "x":  138.0,
                                                       "y":  392,
                                                       "w":  8,
                                                       "h":  8,
@@ -790,7 +938,7 @@
                                                   {
                                                       "id":  "p13",
                                                       "kind":  "peg",
-                                                      "x":  98,
+                                                      "x":  262.0,
                                                       "y":  272,
                                                       "w":  8,
                                                       "h":  8,
@@ -813,7 +961,7 @@
                                                   {
                                                       "id":  "p14",
                                                       "kind":  "peg",
-                                                      "x":  48,
+                                                      "x":  312.0,
                                                       "y":  268,
                                                       "w":  8,
                                                       "h":  8,
@@ -836,7 +984,7 @@
                                                   {
                                                       "id":  "p15",
                                                       "kind":  "peg",
-                                                      "x":  74,
+                                                      "x":  286.0,
                                                       "y":  256,
                                                       "w":  8,
                                                       "h":  8,
@@ -859,7 +1007,7 @@
                                                   {
                                                       "id":  "p41",
                                                       "kind":  "peg",
-                                                      "x":  70,
+                                                      "x":  290.0,
                                                       "y":  280,
                                                       "w":  8,
                                                       "h":  8,
@@ -882,7 +1030,7 @@
                                                   {
                                                       "id":  "p42",
                                                       "kind":  "peg",
-                                                      "x":  26,
+                                                      "x":  334.0,
                                                       "y":  240,
                                                       "w":  8,
                                                       "h":  8,
@@ -905,7 +1053,7 @@
                                                   {
                                                       "id":  "p43",
                                                       "kind":  "peg",
-                                                      "x":  122,
+                                                      "x":  238.0,
                                                       "y":  250,
                                                       "w":  8,
                                                       "h":  8,
@@ -928,7 +1076,7 @@
                                                   {
                                                       "id":  "p16",
                                                       "kind":  "peg",
-                                                      "x":  112,
+                                                      "x":  248.0,
                                                       "y":  318,
                                                       "w":  8,
                                                       "h":  8,
@@ -951,7 +1099,7 @@
                                                   {
                                                       "id":  "p17",
                                                       "kind":  "peg",
-                                                      "x":  60,
+                                                      "x":  300.0,
                                                       "y":  344,
                                                       "w":  8,
                                                       "h":  8,
@@ -974,7 +1122,7 @@
                                                   {
                                                       "id":  "p18",
                                                       "kind":  "peg",
-                                                      "x":  104,
+                                                      "x":  256.0,
                                                       "y":  360,
                                                       "w":  8,
                                                       "h":  8,
@@ -997,7 +1145,7 @@
                                                   {
                                                       "id":  "p19",
                                                       "kind":  "peg",
-                                                      "x":  120,
+                                                      "x":  240.0,
                                                       "y":  430,
                                                       "w":  8,
                                                       "h":  8,
@@ -1020,7 +1168,7 @@
                                                   {
                                                       "id":  "p20",
                                                       "kind":  "peg",
-                                                      "x":  240,
+                                                      "x":  120.0,
                                                       "y":  430,
                                                       "w":  8,
                                                       "h":  8,
@@ -1043,7 +1191,7 @@
                                                   {
                                                       "id":  "p21",
                                                       "kind":  "peg",
-                                                      "x":  80,
+                                                      "x":  280.0,
                                                       "y":  450,
                                                       "w":  8,
                                                       "h":  8,
@@ -1066,7 +1214,7 @@
                                                   {
                                                       "id":  "p22",
                                                       "kind":  "peg",
-                                                      "x":  280,
+                                                      "x":  80.0,
                                                       "y":  450,
                                                       "w":  8,
                                                       "h":  8,
@@ -1089,7 +1237,7 @@
                                                   {
                                                       "id":  "p23",
                                                       "kind":  "peg",
-                                                      "x":  160,
+                                                      "x":  200.0,
                                                       "y":  452,
                                                       "w":  8,
                                                       "h":  8,
@@ -1112,7 +1260,7 @@
                                                   {
                                                       "id":  "p24",
                                                       "kind":  "peg",
-                                                      "x":  200,
+                                                      "x":  160.0,
                                                       "y":  452,
                                                       "w":  8,
                                                       "h":  8,
@@ -1135,7 +1283,7 @@
                                                   {
                                                       "id":  "p25",
                                                       "kind":  "peg",
-                                                      "x":  50,
+                                                      "x":  310.0,
                                                       "y":  392,
                                                       "w":  8,
                                                       "h":  8,
@@ -1158,7 +1306,7 @@
                                                   {
                                                       "id":  "p26",
                                                       "kind":  "peg",
-                                                      "x":  302,
+                                                      "x":  58.0,
                                                       "y":  400,
                                                       "w":  8,
                                                       "h":  8,
@@ -1181,7 +1329,7 @@
                                                   {
                                                       "id":  "p27",
                                                       "kind":  "peg",
-                                                      "x":  110,
+                                                      "x":  250.0,
                                                       "y":  490,
                                                       "w":  8,
                                                       "h":  8,
@@ -1204,7 +1352,7 @@
                                                   {
                                                       "id":  "p28",
                                                       "kind":  "peg",
-                                                      "x":  150,
+                                                      "x":  210.0,
                                                       "y":  512,
                                                       "w":  8,
                                                       "h":  8,
@@ -1227,7 +1375,7 @@
                                                   {
                                                       "id":  "p29",
                                                       "kind":  "peg",
-                                                      "x":  210,
+                                                      "x":  150.0,
                                                       "y":  512,
                                                       "w":  8,
                                                       "h":  8,
@@ -1250,7 +1398,7 @@
                                                   {
                                                       "id":  "p30",
                                                       "kind":  "peg",
-                                                      "x":  252,
+                                                      "x":  108.0,
                                                       "y":  490,
                                                       "w":  8,
                                                       "h":  8,
@@ -1273,7 +1421,7 @@
                                                   {
                                                       "id":  "p31",
                                                       "kind":  "peg",
-                                                      "x":  70,
+                                                      "x":  290.0,
                                                       "y":  520,
                                                       "w":  8,
                                                       "h":  8,
@@ -1296,7 +1444,7 @@
                                                   {
                                                       "id":  "p32",
                                                       "kind":  "peg",
-                                                      "x":  288,
+                                                      "x":  72.0,
                                                       "y":  520,
                                                       "w":  8,
                                                       "h":  8,
@@ -1319,7 +1467,7 @@
                                                   {
                                                       "id":  "p33",
                                                       "kind":  "peg",
-                                                      "x":  130,
+                                                      "x":  230.0,
                                                       "y":  556,
                                                       "w":  8,
                                                       "h":  8,
@@ -1342,7 +1490,7 @@
                                                   {
                                                       "id":  "p34",
                                                       "kind":  "peg",
-                                                      "x":  182,
+                                                      "x":  178.0,
                                                       "y":  572,
                                                       "w":  8,
                                                       "h":  8,
@@ -1365,7 +1513,7 @@
                                                   {
                                                       "id":  "p35",
                                                       "kind":  "peg",
-                                                      "x":  232,
+                                                      "x":  128.0,
                                                       "y":  556,
                                                       "w":  8,
                                                       "h":  8,
@@ -1388,7 +1536,7 @@
                                                   {
                                                       "id":  "p36",
                                                       "kind":  "peg",
-                                                      "x":  92,
+                                                      "x":  268.0,
                                                       "y":  560,
                                                       "w":  8,
                                                       "h":  8,
@@ -1411,7 +1559,7 @@
                                                   {
                                                       "id":  "p37",
                                                       "kind":  "peg",
-                                                      "x":  316,
+                                                      "x":  44.0,
                                                       "y":  452,
                                                       "w":  8,
                                                       "h":  8,
@@ -1434,7 +1582,7 @@
                                                   {
                                                       "id":  "p38",
                                                       "kind":  "peg",
-                                                      "x":  314,
+                                                      "x":  46.0,
                                                       "y":  552,
                                                       "w":  8,
                                                       "h":  8,
@@ -1457,7 +1605,7 @@
                                                   {
                                                       "id":  "p39",
                                                       "kind":  "peg",
-                                                      "x":  30,
+                                                      "x":  330.0,
                                                       "y":  470,
                                                       "w":  8,
                                                       "h":  8,
@@ -1480,7 +1628,7 @@
                                                   {
                                                       "id":  "p40",
                                                       "kind":  "peg",
-                                                      "x":  34,
+                                                      "x":  326.0,
                                                       "y":  560,
                                                       "w":  8,
                                                       "h":  8,
