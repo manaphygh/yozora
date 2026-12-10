@@ -55,7 +55,7 @@ function initDom() {
       activeLayer = layer;
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.layer === layer); });
       document.getElementById('fireHint').style.display = 'block';
-      document.getElementById('fireHint').textContent = layer === 'pachinko' ? '1秒に1玉自動発射（スマボ玉1玉消費）・タップで演出スキップ'
+      document.getElementById('fireHint').textContent = layer === 'pachinko' ? '約4.2玉/秒で自動発射（回転はヘソ/電チュー入賞で増える・保留4個）・タップで演出スキップ'
         : layer === 'pinball' ? '中央タップで発射・左右タップ（左/右ボタン）でフリッパー' : 'タップで玉を発射（無料）';
       const pp = document.getElementById('pbPanel');
       if (pp) pp.style.display = layer === 'pinball' ? 'block' : 'none';
@@ -143,6 +143,11 @@ globalThis.__game = {
   get board() { return BOARD_PC; },
   get pb() { return pb; },
   rollPachFire: rollPachFire,
+  rollPachRotation: rollPachRotation,
+  launchPachEcon: launchPachEcon,
+  pushReserve: pushReserve,
+  runRotation: runRotation,
+  tickReserves: tickReserves,
   rollPachRight: rollPachRight,
   applyPachWin: applyPachWin,
   launchPachPhys: launchPachPhys,

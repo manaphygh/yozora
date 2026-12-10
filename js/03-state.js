@@ -14,10 +14,14 @@ function newSaveState() {
       multiball: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }, // 倍率玉＝ピンボール残機
     },
     pachinko: {
-      rotation: 0,       // 当選からの回転数（天井用・通常時のみ。ST中は凍結）
+      rotation: 0,       // 当選からの回転数（天井用・通常時のみ。ST中は凍結）＝ヘソ/電チュー 入賞回数（玉数ではない）
       session: { mode: 'normal', st: 0, wins: 0 }, // e SAO夜空セッション: normal | sr | wou（st=ST残り回転、wins=セッション内大当り数）
       queue: [],         // [{b:玉数, r:ランクid}] 出玉の FIFO キュー（虹LTのみ。ランク混在防止）
-      totalRotations: 0,
+      // ── task5: 実機の保留（最大4個）と FAIR START 機械式カウンタ（保存対象）──
+      reserves: [],      // [{via:'heso'|'plus'|'chucker', fg:bool}] FIFO 消化。満杯時の入賞は resOverflow へ
+      resOverflow: 0,    // 保留4個超過で無効になった入賞回数（UI 表示。実機の「玉が溢れる」相当）
+      fairCycle: 0,      // GO を通った玉の機械式カウンタ 0..4。5の倍数目だけ回転体ルート（巻戻さない）
+      totalRotations: 0, // 消化した回転数（保留消化単位。発射玉数ではない）
       totalHits: 0,
       idle: false,       // 玉切れで待機中か（UI表示用）
     },

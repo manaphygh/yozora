@@ -55,7 +55,10 @@ function getPachEcon(foreground) {
   const swordDrive = clamp(P.wou.swordDrive + upgradeDelta('pcDriveProb'), 0, 1);
   const payout300 = P.payout.lastFloor + upgradeDelta('pcHitPayout');
   const payoutRush = P.payout.rush + upgradeDelta('pcHitPayout');
-  const perRotation = hesoProb * hitProb; // 回転(玉)あたり大当り率（通常時）
+  // perRotation = 「発射玉1発あたり」の大当り率（= 始動率 hesoProb × 大当り率 hitProb）。
+  //   注意: 本ゲームの「1回転」は ヘソ/電チュー 入賞1回（保留1個）で、発射玉1本ではない。
+  //   玉→回転の換算は launchRate(4.2玉/s) × hesoProb で決まり、回転の律速は保留消化(effectMs)。
+  const perRotation = hesoProb * hitProb; // 発射玉1発あたり大当り率（通常時・玉1回転あたりではない）
   // ── 還元率（表示用）: 実機構造の期待値を閉形式で評価（初期 bg≈2.3 球/球・fg≈2.9）。
   //    倍率玉の生産はセッション構造(直接付与)で決まり、スロット溢れ→スコア→pbMult幾何コストで
   //    自己制限されるため、出玉の自動スケールは行わない（実機値 300/1500/LT を維持）。cap は表示の天井のみ。
@@ -82,8 +85,8 @@ function getPachEcon(foreground) {
   const hitExp = P.winSplit.epilogue * epi
     + P.winSplit.lastFloor * (payout300 + battleWin * eSr)
     + P.winSplit.code871 * payout300;
-  // 天井寄与: floor 回転後に大当り保証（同一振り分け）
-  const pFloor = Math.pow(1 - perRotation, P.floor - 1) / P.floor;
+  // 天井寄与: floor「回転」(=ヘソ/電チュー入賞回数)到達で大当り保証。1回転の外れ率 (1-hitProb) で評価
+  const pFloor = Math.pow(1 - hitProb, P.floor - 1) / P.floor;
   const rr = (perRotation + pFloor) * hitExp;
   return {
     plusEff: plusEff, hesoProb: hesoProb, hitProb: hitProb, battleWin: battleWin,

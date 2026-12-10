@@ -14,7 +14,7 @@ function boardTap(lx) {
     else if (lx > PG.tapFlip.right) { input.left = false; input.right = true; }
     else launchPinball(); // 中央タップ=発射（左右タップ=フリッパー）
   }
-  else if (activeLayer === 'pachinko' && pc.fx) pc.fx = null; // 当たり演出をスキップ
+  else if (activeLayer === 'pachinko' && pc.fx) { pc.fx = null; pc.resTimer = 0; } // 当たり演出をスキップ（保留消化も次へ）
 }
 
 function renderPlaceholder(title, sub) {
@@ -153,12 +153,14 @@ function updateUi() {
     const ses = state.pachinko.session;
     const q = queueTotal();
     const rot = Math.min(state.pachinko.rotation, P.floor);
+    const rv = (state.pachinko.reserves || []).length;
+    const resv = '  保留 ' + rv + '/' + P.resMax + (state.pachinko.resOverflow > 0 ? ' <span class="idle">溢れ' + fmt(state.pachinko.resOverflow) + '</span>' : '');
     if (ses && (ses.mode === 'sr' || ses.mode === 'wou')) {
-      l2.innerHTML = (ses.mode === 'sr' ? 'SWORD RUSH' : 'W O U') + ' ST' + ses.st + ' 当選' + ses.wins + '  出玉 ' + fmt(q) + (state.pachinko.idle ? ' <span class="idle">（玉切れ）</span>' : '');
+      l2.innerHTML = (ses.mode === 'sr' ? 'SWORD RUSH' : 'W O U') + ' ST' + ses.st + ' 当選' + ses.wins + resv + '  出玉 ' + fmt(q) + (state.pachinko.idle ? ' <span class="idle">（玉切れ）</span>' : '');
     } else {
       l2.innerHTML = state.pachinko.idle
-        ? '回転 ' + rot + '/' + P.floor + ' <span class="idle">（玉切れ）</span>'
-        : '回転 ' + rot + '/' + P.floor + '  出玉 ' + fmt(q);
+        ? '回転 ' + rot + '/' + P.floor + resv + ' <span class="idle">（玉切れ）</span>'
+        : '回転 ' + rot + '/' + P.floor + resv + '  出玉 ' + fmt(q);
     }
   }
   const l3 = document.getElementById('bgLine3');

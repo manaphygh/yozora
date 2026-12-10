@@ -139,7 +139,10 @@ PachinkoPhysics.prototype.parseParts = function (list) {
         tag: p.id, type: p.kind === 'plus' ? 'plus' : (A.startTag || 'heso'),
         // v6 (task4): GOスルー / FAIR STARTカウンターは「通過しても玉を消さない」sensor。
         // 実機の GO(スルーチャッカー)・機械式カウンタは球を止めないので、イベントだけ通知する。
-        passthrough: A.passthrough === true };
+        passthrough: A.passthrough === true,
+        // v7 (task5): 電チューは左打ち中は閉じている（実機の特図1では開かない）。
+        // 閉じている間は sensor を発動させず、玉を上部で跳ね返す（=無駄玉だが始動しない）。
+        closedLeft: A.closedLeft === true };
       this.sensors.push(s);
     } else if (p.kind === 'hole') {
       const w = A.w != null ? A.w : p.w, h = A.h != null ? A.h : p.h;
@@ -573,6 +576,13 @@ PachinkoPhysics.prototype.hitSensor = function (b, s) {
   if (!inside) { if (b._inS === s) b._inS = null; return; }
   if (b._inS === s) return; // already inside (no re-trigger)
   b._inS = s;
+  // closedLeft: 左打ち中は閉じている電チュー（特図1では開かない）。始動せず跳ね返す。
+  if (s.closedLeft && b.mode === 'left') {
+    b.y = s.y - s.h / 2 - this.ballR - 0.5;
+    if (b.vy > 0) b.vy = -b.vy * 0.35;
+    this.events.push({ type: 'chclosed', x: b.x, y: b.y, t: this.t, mode: b.mode, ball: b });
+    return;
+  }
   if (s.kind === 'open') { // drain: any direction
     this.events.push({ type: s.type, x: b.x, y: b.y, t: this.t, via: b.channel ? 'rotor' : 'field', mode: b.mode, ball: b });
     this.killBall(b);

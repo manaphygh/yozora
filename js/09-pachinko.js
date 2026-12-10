@@ -1,14 +1,16 @@
 'use strict';
 
 /* ════════════════════════════════════════════════════════════════
-   ⑥-b パチンコ層（task2: 実物理 PachinkoPhysics + SAO夜空板 + 出玉トレー）
+   ⑥-b パチンコ層（実物理 PachinkoPhysics + SAO夜空板 + 出玉トレー）
    view(見た目) / physics(当たり判定) は板 JSON(SAO_BOARD_V2) で分離管理。
-   経済は「球の死因イベント」で確定（実物理が確率を決定 = 物理領域の再現）:
-     - 通常(左打ち): heso/plus イベント=スタート→1/33ロール(大当り振り分け)。
-       天井(floor)=到達球に印、その球のスタート事件で確定当選(=1/33バイパス)。
-       drain/in/timeout=ハズレ(静粛)。密封コリドーなので in は左打ち到達不能。
-     - SR/WoU(右打ち): 発射時点で旧 1/51.6 ダイヤ確定(ST/当選/SR→WoU→EPI)。
-       密封コリドーで球は天井バウンド→IN(=こぼしゼロ視覚)。返球イベントで演出。
+   task5 の単位系（実機と同じ遊び方）:
+     - 発射 = 物理玉の消費のみ（launchRate 4.2玉/s）。発射そのものは回転を増やさない。
+     - 回転 = ヘソ(左) / 電チュー(右) 入賞1回 = 保留1個（最大4・FIFO）。
+       保留消化時に 1/33 ロールと演出が走る（消化時間 = effectMs。変動時間が回転の律速）。
+       保留満杯時の入賞は無効 → state.pachinko.resOverflow（UI 表示。実機の「玉が溢れる」）。
+     - 天井 floor=1500 は「回転」単位。drain/timeout = ハズレ（静粛）。
+     - 左打ち中の電チュー(ch)は閉じており跳ね返す（08-pachphys closedLeft）。
+     - 右打ち(ST)は電チュー入賞=ST1回転（実機 ST53/70 は回転数）。保留満杯なら発射を停止。
    ════════════════════════════════════════════════════════════════ */
 const PC_D2R = Math.PI / 180;
 const PC_TAU = Math.PI * 2;
@@ -17,17 +19,16 @@ const BOARD_PC = SAO_BOARD_V2.boards.pachinko;
 let PC_PHYS = null;                     // syncGeo → rebuildPcPhys()
 let PC_TRAY_TOP = CG.trayTop;           // 出玉トレー帯の上部
 let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars が決定論生成)
-// pc.fairCycle = FAIR START 機械式カウンター（0..4）。GO を通った玉数。5の倍数目で回転体へ仕分け。
-//   実機の機械式カンは通電で巻戻されるのではなく機械的に5目で戻るので、RNGではなく加算カウンタ。
-//   台上状態なのでセーブ対象外（state.pachinko は経済値のみ。newSaveState は変更不要）。
-const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], fairCycle: 0 }; // 台上玉 = PC_PHYS.balls
+// FAIR START 機械式カウンターは state.pachinko.fairCycle（保存対象。実機の機械式カン＝巻戻さない）
+// pc.resTimer = 保留消化の残り時間 ms（演出時間が回転の律速）
+const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }; // 台上玉 = PC_PHYS.balls
 
 /* ── 物理オプション（task4: 実機 layout = 右下レーン打ち出し）──
    launchX/rightX = レーン中心 x=337.5（wj=325 / wk=350 の間）。左打ち・右打ちとも同じレーンを使う。
    launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値。drag+壁衝突損失で
      3400 では約45%が上がり切れずレーン底 dq へ落下（GO通過 27.7%）。
      4200 / jit 100 で GO通過率 97.5%（tools/sim.ps1 1000球 実測）。
-   flip: 廃止（FAIR START は pc.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
+   flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
    stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
      [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
    hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
@@ -137,8 +138,10 @@ function rollPachRight(out, s, e, r, grant, payDelta) {
   }
 }
 
-/* ── 発射1球分の起動 ──
-   通常(左): 天井(floor)印のみ。SR/WoU(右): rollPachRight で経済を発射時に確定。球=PC_PHYS.launch。*/
+function isRightSession() { const s = state.pachinko.session; return !!(s && (s.mode === 'sr' || s.mode === 'wou')); }
+/* ── 発射1球分の起動（task5: 発射は物理玉の消費だけ。回転・経済は保留消化側）──
+   実機: 打ち出し ≈4.15玉/s。玉がヘソ/電チューに入るまで回転は増えない。
+   SR/WoU(右打ち)でも発射時は经济ロールしない（電チュー入賞=保留1個で消化）。*/
 function launchPachPhys(foreground) {
   const P = CONFIG.pachinko;
   if (!P.enabled || !PC_PHYS) return null;
@@ -146,49 +149,95 @@ function launchPachPhys(foreground) {
   if (state.resources.smartBall < 1) { state.pachinko.idle = true; return null; } // 投資玉切れ→待機
   state.pachinko.idle = false;
   state.resources.smartBall -= 1;
-  state.pachinko.totalRotations++;
   const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
-  const e = getPachEcon(foreground);
-  const mult = foreground ? P.foreground.payoutMult : 1; // fg小ボーナス（出玉+10%）
-  const payDelta = upgradeDelta('pcHitPayout');
-  const res = { fired: true, mode: inSes ? 'right' : 'left', win: false, floorHit: false, route: 'free',
-    rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
-  const grant = (balls, type, viaQueue) => {
-    const b = Math.max(1, Math.round(balls * mult));
-    res.rankId = P.sessionRank[type];
-    grantPachinkoPayout(b, res.rankId, viaQueue);
-    res.payoutBalls += b;
-  };
-  if (inSes) {
-    const m0 = snapMb(), sc0 = state.resources.score;
-    rollPachRight(res, ses, e, rng, grant, payDelta); // 発射時点で経済確定(ST/当選/遷移)
-    finaliseGain(res, m0, sc0);                       // mbGain/scoreGain 確定
-  } else {
-    state.pachinko.rotation++;                        // 天井計数
-    if (state.pachinko.rotation >= P.floor) res.floorHit = true; // この球のスタート事件で確定当選(=1/33バイパス)
-  }
   const b = PC_PHYS.launch(inSes ? 'right' : 'left');
-  b.res = res; b.fg = foreground;
+  b.res = { fired: true, mode: inSes ? 'right' : 'left', win: false, floorHit: false, route: 'free',
+    rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
+  b.fg = foreground;
   // launcherフリッパー演出(エンジンが base+dir*maxA へスイング。update で base へ復帰)
   const lf = PC_PHYS.flippers.find(function (f) { return f.tag === 'launcher'; });
   if (lf) { lf.target = lf.base + lf.dir * lf.maxA; pc.swings.push({ f: lf, t: 0, back: 0.12 }); }
-  for (const t of res.tele) pushTele(t.text, t.tier); // 発射時点で確定したteleを表示
   return b;
 }
 
-/* ── 球の死因イベント → 経済確定 ──
-   通常: heso/plus=スタート(1/33 or 天井確定)。drain/in/timeout=ハズレ(静粛)。
+/* ── 保留（実機 最大4個）──
+   ヘソ/プラス(左)・電チュー(右) 入賞 = 保留1個。満杯なら入賞は無効（実機の「玉が溢れる」）。
+   消化は FIFO。消化時間は演出時間 effectMs（miss=normal 1600ms）で、変動時間が回転の律速。*/
+function pushReserve(via, fg, x, y) {
+  const P = CONFIG.pachinko;
+  const R = state.pachinko.reserves || (state.pachinko.reserves = []);
+  if (R.length >= P.resMax) {                     // 満杯 = 無効入賞（発射は止まらないが無駄玉）
+    state.pachinko.resOverflow++;
+    if (x != null) pc.pops.push({ x: x, y: y - 14, t: 0, text: '溢れ', color: 'rgba(255,120,120,.75)', size: 10 });
+    return false;
+  }
+  R.push({ via: via, fg: !!fg });
+  if (x != null) pc.pops.push({ x: x, y: y - 12, t: 0, text: '保留' + R.length, color: '#7fd4ff', size: 10 });
+  return true;
+}
+
+/* ── 保留1個の消化 = 1回転の確定（当否ロール + 演出）──
+   戻り値 = 次の消化までの時間 ms（miss は effectMs.normal。当選は fxKey 別）*/
+function runRotation(en) {
+  const P = CONFIG.pachinko, s = state.pachinko.session;
+  const e = getPachEcon(en.fg);
+  const res = { fired: true, mode: en.via === 'chucker' ? 'right' : 'left', win: false, floorHit: false,
+    route: 'heso', rankId: null, payoutBalls: 0, mbGain: {}, scoreGain: 0, tele: [], fxLabel: null, fxKey: null };
+  const mult = en.fg ? P.foreground.payoutMult : 1;
+  const payDelta = upgradeDelta('pcHitPayout');
+  const grant = (balls, type, viaQueue) => {
+    const nb = Math.max(1, Math.round(balls * mult));
+    res.rankId = P.sessionRank[type];
+    grantPachinkoPayout(nb, res.rankId, viaQueue);
+    res.payoutBalls += nb;
+  };
+  state.pachinko.totalRotations++;               // 統計の「回転」= 消化した回転（発射玉数ではない）
+  const m0 = snapMb(), sc0 = state.resources.score;
+  if (en.via === 'chucker') {                    // 右打ち: 電チュー入賞1回 = ST1回転（実機 ST53/70 は回転数）
+    rollPachRight(res, s, e, rng, grant, payDelta);
+    finaliseGain(res, m0, sc0);
+    if (res.win) setFxFromRes(res, rankById(res.rankId || 'bronze'));
+    for (const t of res.tele) pushTele(t.text, t.tier);
+    return P.effectMs[res.fxKey] || P.effectMs.normal;
+  }
+  // 通常時: ヘソ/プラス入賞1回 = 1回転。天井 floor は「回転」単位。
+  state.pachinko.rotation++;
+  res.floorHit = state.pachinko.rotation >= P.floor;
+  if (!res.floorHit && !(rng() < e.hitProb)) return P.effectMs.normal; // 1/33 失敗 = 静粛な外れ変動
+  state.pachinko.rotation = 0;
+  state.pachinko.totalHits++;
+  s.wins++;
+  res.win = true;
+  applyPachWin(res, e, rng, grant, payDelta);
+  finaliseGain(res, m0, sc0);
+  setFxFromRes(res, rankById(res.rankId || 'bronze'));
+  for (const t of res.tele) pushTele(t.text, t.tier);
+  return P.effectMs[res.fxKey] || P.effectMs.normal;
+}
+function tickReserves(dt) {
+  const P = CONFIG.pachinko;
+  const R = state.pachinko.reserves;
+  if (!R || !R.length) { pc.resTimer = 0; return; } // 保留なし = 次の始動で即変動開始
+  pc.resTimer -= dt * 1000;
+  while (R.length && pc.resTimer <= 0) {
+    const en = R.shift();                          // FIFO
+    pc.resTimer += runRotation(en);
+  }
+}
+
+/* ── 球の死因イベント → 保留投入（経済確定は保留消化側 runRotation）──
+   heso / plus(左) / chucker(右) = 始動 → 保留1個。
    go / fair = 通過型 sensor（玉は消えない）。go で FAIR START カウンタを進める。
-   右打ち: chucker(電チュー)=返球。経済は発射時に確定済み。*/
+   左打ち中の電チューは閉じており、エンジン側で跳ね返す（chucker イベント自体が出ない）。*/
 function resolvePachEvent(ev) {
   const b = ev.ball, res = b ? b.res : null;
   if (!res) return;
-  const P = CONFIG.pachinko, s = state.pachinko.session;
   if (ev.type === 'go') {            // GOスルー通過 = FAIR START カウンタの目
     if (res.mode !== 'left') return; // 右打ち(電チュー)は FAIR ルートを素通り
-    pc.fairCycle = (pc.fairCycle + 1) % 5;      // 0..4 を機械的に進め、4→0 の目で仕分け
-    b.rotorRoute = (pc.fairCycle === 0);        // 5の倍数目だけ回転体ルートへ確定
-    pc.pops.push({ x: ev.x, y: ev.y - 14, t: 0, text: b.rotorRoute ? 'FAIR ROTOR' : ('FAIR ' + (pc.fairCycle)), color: b.rotorRoute ? '#ffd166' : 'rgba(207,228,255,.6)', size: 10 });
+    const st = state.pachinko;
+    st.fairCycle = (st.fairCycle + 1) % 5;         // 0..4 を機械的に進め、4→0 の目で仕分け
+    b.rotorRoute = (st.fairCycle === 0);           // 5の倍数目だけ回転体ルートへ確定
+    pc.pops.push({ x: ev.x, y: ev.y - 14, t: 0, text: b.rotorRoute ? 'FAIR ROTOR' : ('FAIR ' + (st.fairCycle)), color: b.rotorRoute ? '#ffd166' : 'rgba(207,228,255,.6)', size: 10 });
     return;
   }
   if (ev.type === 'fair') {          // カウンター通過（視覚のみ・配分は go で確定済み）
@@ -196,32 +245,14 @@ function resolvePachEvent(ev) {
     return;
   }
   if (res.mode === 'right') {
-    if (res.win && (ev.type === 'chucker' || ev.type === 'in' || ev.type === 'timeout')) setFxFromRes(res, rankById(res.rankId || 'bronze'));
-    if (ev.type === 'chucker' || ev.type === 'in') pc.pops.push({ x: ev.x, y: Math.max(24, ev.y - 12), t: 0, text: '返球', color: '#4cc9f0', size: 12 });
+    if (ev.type === 'chucker' || ev.type === 'in') {
+      pc.pops.push({ x: ev.x, y: Math.max(24, ev.y - 12), t: 0, text: '電チュー', color: '#4cc9f0', size: 11 });
+      pushReserve('chucker', b.fg, ev.x, ev.y);
+    }
     return;
   }
-  if (ev.type === 'chucker') return;  // 左打ち中の電チューは閉じている＝入賞なし（静粛なハズレ）
-  const isStart = (ev.type === 'heso' || ev.type === 'plus');
-  if (!isStart) return; // drain / in(到達不能) / timeout = ハズレ(静粛)
-  const e = getPachEcon(b.fg);
-  const win = res.floorHit || (rng() < e.hitProb);
-  if (!win) return; // スタートしても 1/33 ロール失敗 = 静粛
-  state.pachinko.rotation = 0;
-  state.pachinko.totalHits++;
-  s.wins++;
-  const mult = b.fg ? P.foreground.payoutMult : 1;
-  const payDelta = upgradeDelta('pcHitPayout');
-  const m0 = snapMb(), sc0 = state.resources.score;
-  const grant = (balls, type, viaQueue) => {
-    const nb = Math.max(1, Math.round(balls * mult));
-    res.rankId = P.sessionRank[type];
-    grantPachinkoPayout(nb, res.rankId, viaQueue);
-    res.payoutBalls += nb;
-  };
-  applyPachWin(res, e, rng, grant, payDelta);
-  finaliseGain(res, m0, sc0);
-  setFxFromRes(res, rankById(res.rankId || 'bronze'));
-  for (const t of res.tele) pushTele(t.text, t.tier);
+  if (ev.type === 'heso' || ev.type === 'plus') pushReserve(ev.type, b.fg, ev.x, ev.y);
+  // drain / timeout = ハズレ（静粛）。始動ではないので保留にも入らない。
 }
 function snapMb() { const m = state.resources.multiball; return { bronze: m.bronze, silver: m.silver, gold: m.gold, rainbow: m.rainbow }; }
 function finaliseGain(res, m0, sc0) {
@@ -246,11 +277,12 @@ function tickPachinkoPhys(ticks, r) {
   if (!CONFIG.pachinko.enabled || !PC_PHYS) return;
   const P = CONFIG.pachinko;
   for (let i = 0; i < ticks; i++) {
-    const fires = poisson(P.fireRate, r);
+    const fires = poisson(P.launchRate, r);
     for (let f = 0; f < fires; f++) {
       if (PC_PHYS.balls.length >= P.maxBalls) break;
       launchPachPhys(false);
     }
+    tickReserves(1);                    // 保留消化（bg 1Hz でも演出時間単位で進む）
     PC_PHYS.step(1);
     for (const ev of PC_PHYS.events) resolvePachEvent(ev);
     PC_PHYS.events.length = 0;
@@ -264,13 +296,17 @@ function tickPachinkoPhys(ticks, r) {
 function pachinkoUpdate(dt, input) {
   const P = CONFIG.pachinko;
   if (!PC_PHYS) return;
-  pc.fireAccum += P.fireRate * dt;
+  pc.fireAccum += P.launchRate * dt;
   while (pc.fireAccum >= 1) {
     if (PC_PHYS.balls.length >= P.maxBalls) { pc.fireAccum = 1; break; } // 台上満杯→発射保留
     if (state.resources.smartBall < 1) { pc.fireAccum = Math.min(pc.fireAccum, 1); break; } // 玉切れ保持
+    // 右打ちで保留が満杯 = 電チューが消化しきれない。実機同様 打ち出しを止めて玉を節約する
+    // （止めないと 4.2玉/s が無駄玉になり ST の投資が実機(≈1玉/回転)から大きく外れる）
+    if (isRightSession() && (state.pachinko.reserves || []).length >= P.resMax) { pc.fireAccum = 1; break; }
     pc.fireAccum -= 1;
     launchPachPhys(true);
   }
+  tickReserves(dt);                     // 保留1個=1回転。消化時間=演出時間(実機で回転の律速)
   for (let i = pc.swings.length - 1; i >= 0; i--) { // launcher復帰(スイング後に base へ)
     const sw = pc.swings[i]; sw.t += dt;
     if (sw.t > sw.back) { sw.f.target = sw.f.base; pc.swings.splice(i, 1); }

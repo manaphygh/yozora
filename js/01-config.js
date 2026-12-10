@@ -6,7 +6,7 @@ const CONFIG = {
   meta: {
     title: 'インクリスマパチピンボール',
     saveKey: 'incrementalPachinPinball_v1',
-    saveVersion: 3,
+    saveVersion: 4,
     tickHz: 1,                 // バックグラウンド処理の周波数
     offlineCapSec: 8 * 3600,   // オフライン進行上限 8時間
     startup: { smartBall: 60 },// 新規データ初期所持（パチンコ投資バッファ用。打ち出しは毎秒1玉で消費されるため）
@@ -53,7 +53,13 @@ const CONFIG = {
 
   pachinko: {
     enabled: true,             // false にするとスマートボール玉を消費しない（デバッグ用）
-    fireRate: 1.0,             // 打ち出し 玉/秒（スマートボール玉1玉消費）
+    // ══ 実機の投資構造（task5: 発射と回転の分離）══════════════════════════
+    // launchRate = 打ち出し 玉/秒（実機 ≈4.15玉/s = 約250玉/分）。玉は物理を流れるだけで、
+    //   それ自体は回転を増やさない。回転 = ヘソ(左)/電チュー(右) 入賞1回 = 保留1個。
+    // resMax = 保留上限（実機 4個）。満杯時の入賞は無効（玉を溢れさせる）→ resOverflow に計上。
+    // 保留消化の律速 = effectMs（normal 1600ms）。消化時に当否ロールと演出が走る。
+    launchRate: 4.2,
+    resMax: 4,
     // ═ e SAO アリシゼーション 夜空（京楽・実機構造を継承。確率は本ゲームテンポへ再キャリブ）══
     // 実機: 通常時1/199.9・フェアスタート(5玉に1玉が回転体→1/3ヘソ)・右打ち1/51.6・
     //       300-A(SRへ)48.5% / 300-B 50% / 3000〜9000(Epilogue)1.5%・SR ST53・WoU ST70・天井なし。
@@ -66,6 +72,7 @@ const CONFIG = {
       hesoFromSpinner: 0.33,   // 回転体のヘソ入賞率（実機 1/3）→ 実効 1/15
     },
     plus: { prob: 0.012 },     // Plus Start アシスト（実機より太め=テンポ補正）
+    chuckerProb: 0.92,         // 右打ち中の電チュー入賞率（実機は右打ちコボシゼロ≈全玉入賞。オフライン側の始動率）
     baseHesoProb: 0.066,       // ヘソ(HEART)入賞率（実機実効 1/15）。fair/plus の乗算効果込みの目安
     hesoProbCap: 0.20,         // HEART入賞率の上限（pcHeso強化・fg釘読み込み）
     baseHitProb: 1 / 33,       // ヘソ入賞時の大当り率（実機 1/199.9 → 8分テンポダイヤ: 1/15×1/33≈1/500/玉 → 初当たり≈8.3分）
@@ -101,7 +108,7 @@ const CONFIG = {
       lastFloor: 'bronze', code871: 'bronze', sr: 'silver', wou: 'gold',
       epilogue: 'rainbow', swordDrive: 'rainbow',
     },
-    floor: 1500,               // 天井回転数（実機は天井なし。配分保証として維持＝8hオフライン上限との整合）
+    floor: 1500,               // 天井「回転」数（=ヘソ入賞回数。玉数ではない。実機は天井なし。配分保証として維持）
     returnRateCap: 3.0,        // 還元率の上限（実機≈101%だが成長経路として余裕を持たせた値）
     convertNeed: 500,          // 出玉500 = 倍率玉1個（実機 10R=3個に整合: 1500/500=3。スロット53個の飽和抑制）
     convertNeedMin: 200,       // 強化で200まで低下
@@ -109,7 +116,7 @@ const CONFIG = {
       payoutMult: 1.10,
       startProbBonus: 0.005,
     },
-    effectMs: { normal: 1600, rush: 2600, big: 3400 }, // 当たり演出時間（normal=LF/871 / rush=SR・WoU右 / big=EPI・SWORD DRIVE。タップでスキップ可）
+    effectMs: { normal: 1600, rush: 2600, big: 3400 }, // 保留1個の消化時間＝1回転の演出時間（normal=LF/871 / rush=SR・WoU右 / big=EPI・SWORD DRIVE。タップでスキップ可）
     renderBallCap: 200,        // 出玉トレー描画の玉数上限（超過分は ×N 表示）
     maxBalls: 24,              // 台上の最大玉数（超過時に発射保留＝セーフティ）
     ranks: [                   // min/max（連荘数方式）は廃止 → セッション種別から付与（sessionRank 参照）

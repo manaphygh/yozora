@@ -33,6 +33,10 @@ LAUNCH_X, LAUNCH_Y = 337.0, 618.0
 LAUNCH_V, LAUNCH_VJIT, LAUNCH_XJIT = 4200.0, 100.0, 2.5
 STALL_SPEED, STALL_TIME, STALL_KICK = 45.0, 1.6, (160.0, 300.0)
 MAX_LIFE = 25.0
+# --- js/01-config.js の投資単位（task5: 発射と回転の分離）と同期させる値 ---
+LAUNCH_RATE = 4.2          # CONFIG.pachinko.launchRate（玉/秒）
+RES_MAX = 4                # CONFIG.pachinko.resMax（保留 最大4個）
+EFFECT_MS_NORMAL = 1600.0  # CONFIG.pachinko.effectMs.normal（保留1個の消化=1変動の時間）
 SUB = 1.0 / 600.0          # JS は 1/240 + CCD。本simはサブステップを細かくして代替
 BOARD_W, BOARD_H = 360.0, 640.0
 
@@ -67,7 +71,8 @@ def load_parts(path):
                             A.get("w", p["w"]), A.get("h", p["h"]),
                             math.radians(p.get("rot", 0)),
                             "plus" if k == "plus" else A.get("startTag", "heso"),
-                            A.get("passthrough") is True))
+                            A.get("passthrough") is True,
+                            A.get("closedLeft") is True))
         elif k == "hole":
             sensors.append(("open", p["id"], p["x"], p["y"],
                             A.get("w", p["w"]), A.get("h", p["h"]),
@@ -182,7 +187,7 @@ def hit_annulus(b, s):
 
 
 def in_box(bx, by, s, pad=0.0):
-    _, _, cx, cy, w, h, rot, _, _ = s
+    _, _, cx, cy, w, h, rot = s[:7]
     dx, dy = bx - cx, by - cy
     cA, sA = math.cos(rot), math.sin(rot)
     lx = dx * cA + dy * sA
@@ -223,8 +228,10 @@ def main():
               "routed_reach_rotor_band": 0}
     stuck_positions = []
     fair_cycle = 0
+    starts = []        # (始動時刻 s, 'heso'|'plus') … 保留シミュレーションの入力
 
-    for _ in range(NBALLS):
+    for bi in range(NBALLS):
+        launch_t = bi / LAUNCH_RATE      # 実機同律: launchRate 玉/秒で等間隔打ち出し
         b = {"x": LAUNCH_X + (random.random() * 2 - 1) * LAUNCH_XJIT, "y": LAUNCH_Y,
              "vx": (random.random() * 2 - 1) * 60,
              "vy": -(LAUNCH_V + (random.random() * 2 - 1) * LAUNCH_VJIT)}
@@ -246,6 +253,7 @@ def main():
                 b["x"] += b["vx"] * SUB
                 b["y"] += b["vy"] * SUB
                 if b["y"] >= heso[3] - 2:
+                    starts.append((launch_t + b["age"], "heso"))
                     outcome = "heso"
                     break
                 b["age"] += SUB
@@ -332,6 +340,12 @@ def main():
                     break
                 if b["py"] < s[3]:
                     tag = s[7]
+                    if len(s) > 9 and s[9]:      # closedLeft: 左打ち中は閉じた電チュー（跳ね返す・始動しない）
+                        b["y"] = s[3] - s[5] / 2 - BALL_R - 0.5
+                        if b["vy"] > 0:
+                            b["vy"] = -b["vy"] * 0.35
+                        detail["ch_closed"] = detail.get("ch_closed", 0) + 1
+                        continue
                     if tag == "go":
                         detail["go"] += 1
                         b["goSeen"] = True
@@ -340,6 +354,7 @@ def main():
                         if b["rotorRoute"]:
                             detail["go_routed"] += 1
                     elif tag in ("heso", "plus", "chucker"):
+                        starts.append((launch_t + b["age"], tag))
                         outcome = tag
                         break
                     elif not s[8]:          # 非通過型 sensor は JS と同じく玉を消す
@@ -367,7 +382,31 @@ def main():
             key = "noGoBand%d" % band
             detail[key] = detail.get(key, 0) + 1
 
+    # ── 保留付き回転シミュレーション（js/09 tickReserves と同じ FIFO + 消化時間モデル）──
+    starts.sort()
+    total_time = (NBALLS - 1) / LAUNCH_RATE + MAX_LIFE   # 最後の打ち出し + 玉の飛行猶予
+    q, res_timer = [], 0.0
+    consumed = overflow = 0
+    full_time = 0.0
+    si = 0
+    t = 0.0
+    while t < total_time:
+        while si < len(starts) and starts[si][0] <= t:      # 始動イベントを保留へ（満杯なら溢れ）
+            if len(q) >= RES_MAX:
+                overflow += 1
+            else:
+                q.append(starts[si][0])
+            si += 1
+        if len(q) >= RES_MAX:
+            full_time += 1.0 / 60.0
+        res_timer -= 1.0 / 60.0                             # 消化（FIFO・1変動 = effectMs.normal）
+        while q and res_timer <= 0:
+            q.pop(0)
+            consumed += 1
+            res_timer += EFFECT_MS_NORMAL / 1000.0
+        t += 1.0 / 60.0
     n = NBALLS
+    rot_min = 60.0 * consumed / total_time
     print("== board layout sim (%d balls, seed %d) ==" % (n, SEED))
     print("  -- terminal categories (all) --")
     tot = 0
@@ -379,6 +418,47 @@ def main():
     start = stats.get("heso", 0) + stats.get("plus", 0)
     print("  START(heso+plus)      %6.2f%%   heso/(heso+plus) = %.1f%%" %
           (100.0 * start / n, 100.0 * stats.get("heso", 0) / max(1, start)))
+    if detail.get("ch_closed"):
+        print("  電チュー(左打ち・閉) 跳ね返し %d 回 / chucker入賞 %d" %
+              (detail["ch_closed"], stats.get("chucker", 0)))
+    print("  -- 保留付き回転シミュレーション (launchRate=%.1f玉/s, resMax=%d, effectMs=%.0fms) --"
+          % (LAUNCH_RATE, RES_MAX, EFFECT_MS_NORMAL))
+    print("  観測時間              %.1f s  (%.2f 分)" % (total_time, total_time / 60.0))
+    print("  打ち出し              %d 玉 (launchRate %.2f 玉/秒。観測 %.1f s)" % (n, LAUNCH_RATE, total_time))
+    print("  始動(ヘソ+プラス)     %d 回 = 始動率 %.2f%%" % (len(starts), 100.0 * len(starts) / n))
+    print("  保留消化(=回転)       %d 回 -> %.1f 回転/分" % (consumed, rot_min))
+    print("  1回転あたり投資玉数   %.2f 玉/回転  (実機 約12.4)" % (n / max(1, consumed)))
+    print("  保留4個超過(溢れ)     %d 回 (%.2f%% の始動が無効) / 満杯時間 %.1f s (%.1f%%)"
+          % (overflow, 100.0 * overflow / max(1, len(starts) + overflow),
+             full_time, 100.0 * full_time / total_time))
+    print("  消化律速上限          %.1f 回転/分 (1000/effectMs)" % (60000.0 / EFFECT_MS_NORMAL))
+    # 右打ち(ST中)は電チュー主体: 始動率が消化律速を超えるため保留は満杯になり溢れが出る。
+    # js/01-config.js chuckerProb を用いた決定的計算（物理不要・単位系は左打ちと同じ）
+    cprob = 0.92
+    arr = LAUNCH_RATE * cprob                      # 始動 個/秒
+    srv = 1000.0 / EFFECT_MS_NORMAL                # 消化 個/秒
+    span = 60.0
+    q2, rt2, cons2, ovf2 = [], 0.0, 0, 0
+    t2 = 0.0
+    step = 1.0 / 60.0
+    acc = 0.0
+    while t2 < span:
+        acc += arr * step
+        while acc >= 1.0:
+            acc -= 1.0
+            if len(q2) >= RES_MAX:
+                ovf2 += 1
+            else:
+                q2.append(t2)
+        rt2 -= step
+        while q2 and rt2 <= 0:
+            q2.pop(0)
+            cons2 += 1
+            rt2 += EFFECT_MS_NORMAL / 1000.0
+        t2 += step
+    rps = cons2 / span                             # 右打ちの消化回転/秒（=ST回転の進み速度）
+    print("  右打ち(電チュー %.0f%%): 始動 %.1f 回/分 -> 消化 %.1f 回/分 / 溢れ %.1f 回/分 / ST53回転 = %.1f 秒"
+          % (100.0 * cprob, arr * 60.0, rps * 60.0, ovf2 * 60.0 / span, 53.0 / rps))
     print("  -- FAIR START counter --")
     print("  GO passed             %d   routed to rotor   %d   (1 per 5 -> expect %.1f)"
           % (detail["go"], detail["go_routed"], detail["go"] / 5.0))

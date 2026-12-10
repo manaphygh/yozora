@@ -412,8 +412,8 @@
                                                       "kind":  "plus",
                                                       "x":  70,
                                                       "y":  300,
-                                                      "w":  24,
-                                                      "h":  14,
+                                                      "w":  20,
+                                                      "h":  12,
                                                       "rot":  0,
                                                       "visual":  {
                                                                      "fill":  "rgba(150,120,255,0.4)",
@@ -424,8 +424,8 @@
                                                                  },
                                                       "physics":  {
                                                                       "shape":  "rect",
-                                                                      "w":  24,
-                                                                      "h":  14,
+                                                                      "w":  20,
+                                                                      "h":  12,
                                                                       "sensor":  true,
                                                                       "active":  true
                                                                   }
@@ -451,7 +451,8 @@
                                                                       "h":  22,
                                                                       "startTag":  "chucker",
                                                                       "sensor":  true,
-                                                                      "active":  true
+                                                                      "active":  true,
+                                                                      "closedLeft":  true
                                                                   }
                                                   },
                                                   {
