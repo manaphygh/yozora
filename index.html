@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>インクリスマパチピンボール</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>インクリスマパチピンボール</h1>
+    <div id="totalScore">スコア <b>0</b></div>
+  </header>
+
+  <div id="resBox" class="panel">
+    <div id="poolBox">
+      <span class="lbl">スマートボール玉</span>
+      <span id="poolNum">0</span>
+      <span id="poolRate">+0.0/s</span>
+    </div>
+    <div id="mbChips"></div>
+  </div>
+
+  <div id="boardWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="fireHint">タップで玉を発射（無料）</div>
+    <div id="telex"></div>
+  </div>
+
+  <div id="pbPanel" class="panel" style="display:none">
+    <div class="pb-row"><span class="pb-lbl">ボールセーバー</span><button id="pbSaverBtn">ON</button></div>
+    <div class="pb-row"><span class="pb-lbl">使う倍率玉</span><div id="pbRankRow"></div></div>
+  </div>
+
+  <div id="bgStrip" class="panel">
+    <div class="line"><span class="k">🟡 スマボ</span><span class="v" id="bgLine1">-</span></div>
+    <div class="line"><span class="k">🔴 パチンコ</span><span class="v" id="bgLine2">-</span></div>
+    <div class="line"><span class="k">⚪ ピンボール</span><span class="v" id="bgLine3">-</span></div>
+  </div>
+
+  <div class="panel">
+    <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
+    <div id="upgList"></div>
+  </div>
+
+  <nav id="tabs">
+    <button data-layer="smartball" class="on">スマートボール</button>
+    <button data-layer="pachinko">パチンコ</button>
+    <button data-layer="pinball">ピンボール</button>
+  </nav>
+</div>
+
+<div id="overlay" style="display:none">
+  <div class="card">
+    <h2>離脱中に稼働しました</h2>
+    <div id="offBody"></div>
+    <button id="offClose">受け取る</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="saveFlash">💾 保存</div>
+
+<script src="js/01-config.js"></script>
+<script src="js/02-rng.js"></script>
+<script src="js/03-state.js"></script>
+<script src="js/04-upgrades.js"></script>
+<script src="js/05-background.js"></script>
+<script src="js/06-smartball.js"></script>
+<script src="js/07-board.js"></script>
+<script src="js/08-pachphys.js"></script>
+<script src="js/09-pachinko.js"></script>
+<script src="js/10-pinball.js"></script>
+<script src="js/11-syncgeo.js"></script>
+<script src="js/12-ui.js"></script>
+<script src="js/13-loop.js"></script>
+</body>
+</html>
