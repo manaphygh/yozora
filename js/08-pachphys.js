@@ -91,7 +91,10 @@ PachinkoPhysics.prototype.parseParts = function (list) {
       part = { kind: 'annulus', x: p.x, y: p.y,
         R: R, t: A.thickness != null ? A.thickness : 5,
         a0: (A.a0 != null ? A.a0 : 0) * PHYS_D2R, a1: (A.a1 != null ? A.a1 : 360) * PHYS_D2R,
-        rot: (p.rot || 0) * PHYS_D2R, rest: A.restitution != null ? A.restitution : 0.35, tag: p.id };
+        rot: (p.rot || 0) * PHYS_D2R, rest: A.restitution != null ? A.restitution : 0.35, tag: p.id,
+        // keepInner: 盤枠の弧专用。高速の玉が帯の中心線を跨いだとき、帯の外側（盤端の死蔵領域）へ
+        //   弾き出さず、内側（遊び領域）へ戻す。task7 実測で timeout 63.9%（玉が枠の外で往復）の対策。
+        keepInner: !!A.keepInner };
       this.parts.push(part);
       this.partBB.push([p.x - R - part.t - this.ballR - 2, p.y - R - part.t - this.ballR - 2, p.x + R + part.t + this.ballR + 2, p.y + R + part.t + this.ballR + 2]);
     } else if (p.kind === 'flipper') {
@@ -395,10 +398,11 @@ PachinkoPhysics.prototype.hitAnnulus = function (b, p) {
   const rel = ((a - p.a0) % PHYS_TAU + PHYS_TAU) % PHYS_TAU;
   if (rel > span + 0.002 && span < PHYS_TAU - 0.002) return;
   const nx = dx / d, ny = dy / d;
-  if (d < R) { // inside edge: push inward (hard snap for tunneling)
+  if (d < R || p.keepInner) { // inside edge: push inward (hard snap for tunneling)
     b.x = p.x + nx * (R - t / 2 - br); b.y = p.y + ny * (R - t / 2 - br);
     const vn = b.vx * nx + b.vy * ny;
     if (vn < 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
+    else if (p.keepInner && vn > 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
   } else { // outer edge: push outward
     b.x = p.x + nx * (R + t / 2 + br); b.y = p.y + ny * (R + t / 2 + br);
     const vn = b.vx * nx + b.vy * ny;
@@ -580,9 +584,9 @@ PachinkoPhysics.prototype.hitSensor = function (b, s) {
   //   縦だけ殺すと受け皿（導き壁）の中で往復して滞留するので、横へ押し出して戻り道へ落とす。
   if (s.closedLeft && b.mode === 'left') {
     b.y = s.y - s.h / 2 - this.ballR - 1;
-    b.vy = -(120 + this.rng() * 120);                 // 口から押し上げる（口の上で往復して滞留させない）
+    b.vy = -(600 + this.rng() * 400);                  // g=9500 に対して口から抜けるだけの仰角（19..43px 戻る）
     const side = b.x < s.x ? -1 : 1;
-    b.vx += side * (150 + this.rng() * 130);          // 口の外（戻り道側）へ払い出す
+    b.vx += side * (350 + this.rng() * 250);           // 口の外（戻り道側）へ払い出す
     this.events.push({ type: 'chclosed', x: b.x, y: b.y, t: this.t, mode: b.mode, ball: b });
     return;
   }

@@ -37,24 +37,26 @@ header h1{ font-size:17px; margin:0; letter-spacing:.08em; color:var(--gold); }
 .chip.c-bronze{ border-color:var(--bronze); } .chip.c-silver{ border-color:var(--silver); }
 .chip.c-gold{ border-color:var(--gold2); } .chip.c-rainbow{ border-color:var(--rainbow); }
 
-/* ボード ── 実機「e SAO 夜空」の筐体枠（task6-A）
-   方針: **盤の形は canvas 側が決める**（物理壁 w1..w4 + 弧 kTL/kTR/kBR/kBL がカプセル轮廓。
-   09-pachinko.js drawPcCabinetFrame が同じ曲率で枠を描く）。CSS は「額縁の厚みと艶」だけを担当し、
-   角丸は canvas の轮廓(盤360x640 で r34 ≈ CSS 46px)に寄せる。CSS だけで盤を切り抜くと
-   物理/描画/CSS の三つが食い違う（task6 の「枠らしくない」原因）。*/
+/* ボード ── 実機「e SAO 夜空」の筐体枠（task7）
+   方針: **盤の形は canvas 側が決める**。盤そのものが胶囊(スタジアム)で、
+   物理(kT1/kT2・kB1/kB2 = R168 弧 / w1 x=12・w2 x=348 直壁)と 09-pachinko.js の
+   drawPcCabinetFrame(stadiumPath) が同一轮廓を描く。CSS は「額縁の厚みと艶」だけを担当し、
+   盤の形（盤360x720・R172）を CSS の角丸で真似しない — 物理/描画/CSS の三つが食い違うため
+   （task6 で「角が少し丸い長方形」にしか見えなかった原因）。地色は盤と同じ #161024 にして、
+   胶囊の外の四隅が額縁と溶けるようにする。*/
 #boardWrap{ position:relative; width:100%; overflow:hidden;
   padding:6px;
   background:
-    radial-gradient(120% 60% at 50% 0%, #2b3557 0%, transparent 60%),
-    linear-gradient(180deg, #1c2340 0%, #10142a 45%, #0b0e1a 100%);
-  border:2px solid #333f5f; border-radius:46px;
+    radial-gradient(120% 55% at 50% 0%, rgba(43,53,87,0.55) 0%, transparent 60%),
+    #161024;
+  border:2px solid #333f5f; border-radius:18px;
   box-shadow: 0 0 0 1px rgba(0,0,0,.55), 0 10px 26px rgba(0,0,0,.45); }
 #boardWrap::before{ /* 額縁の内側：光るインナーライン（実機のシルバーモールド風） */
-  content:''; position:absolute; inset:3px; border-radius:43px;
+  content:''; position:absolute; inset:3px; border-radius:15px;
   border:1px solid rgba(143,160,200,.4); box-shadow: inset 0 0 18px rgba(127,212,255,.10);
   pointer-events:none; }
 #boardWrap::after{ /* 外側のハイライト（筐体の艶） */
-  content:''; position:absolute; inset:0; border-radius:46px;
+  content:''; position:absolute; inset:0; border-radius:18px;
   border:1px solid rgba(255,255,255,.07); pointer-events:none; }
 #gameCanvas{ display:block; width:100%; touch-action:none; cursor:pointer; background:#0b0e1a; }
 #fireHint{ position:absolute; top:8px; left:0; right:0; text-align:center; font-size:10px; color:var(--sub); pointer-events:none; }
@@ -193,7 +195,7 @@ const CONFIG = {
 
   // 共有物理定数（3台共用。PHYS getter 経由で参照 → コンソールで変更すると物理に即反映）
   physics: {
-    boardW: 360, boardH: 640,          // 台サイズ（論理px。変更後は __game.rebuild() で canvas 再サイズ）
+    boardW: 360, boardH: 720,          // 台サイズ（論理px。task7: 胶囊盤は 360x720。変更後は __game.rebuild() で canvas 再サイズ）
     ballR: 9, pegR: 8,                 // 玉半径 / 釘半径
     gravity: 1500,                     // 重力 px/s²
     pegRest: 0.55, wallRest: 0.5,      // 反発係数（釘 / 外壁）
@@ -313,13 +315,10 @@ const CONFIG = {
     // 台レイアウト（実機風: 下中央発射 → 上 FAIR START回転体 → 直下 HEART。実物理 PachinkoPhysics + SAO夜空板が経済を駆動。
     // guide/lip・2口dest は実機構造で表現 → 座標は板 JSON(SAO_BOARD_V2) 管理。見た目変更は __game で検証）
     geo: {
-      // 大画面（実機と同じく上部が大型LCD。全面640の約1/3 = 40..204）
-      // 釘盤帯 = y 210..640（430px）。session 帯 6..38 の直下、釘盤の直上。
-      // 大画面（実機と同じく上部が大型LCD）。task6-A: カプセル枠の内縁(x12..348)に収める。
-      screen: { x: 14, y: 40, w: 332, h: 164 },
-      fieldTop: 204,               // 釘盤帯の上限（=screen 下端。render の境界枠）
-      trayTop: 587,
-      tray: { margin: 8, bandH: 38, dots: { cols: 50, dx: 6.8, ox: 14, oy: 14, rowH: 8, r: 2.6, maxRow: 38 } },
+      // task7: 上部の大型LCDを撤去。上端は胶囊弧に沿ったリターン帯（玉の通り道）なので
+      //        screen / fieldTop は廃止（盤全体の地色は単一。上部=道・中部=釘盤・下部=戻り/アウト）。
+      trayTop: 704,              // 出玉トレー帯 = 胶囊の下部弧の直下（盤端 712..720 と重なる薄帯）
+      tray: { margin: 60, bandH: 16, dots: { cols: 24, dx: 6.8, ox: 112, oy: 6, rowH: 8, r: 2.2, maxRow: 12 } },
       pop: { rise: 26, life: 1.1 },
     },
   },
@@ -1021,105 +1020,102 @@ var smartballRender = function () {
 
 </script>
 <script>
-// board data — 実機「e SAO アリシゼーション 夜空」再現 (task6: カプセル枠 + 左レーン発射)
-// 枠形状（task6-A）: 盤端から fw=8 の中心線に枠。四隅は半径 R=30 の弧、直線壁は弧の接線まで。
-//   弧: kTL(38,38 a270-360) kTR(322,38 a0-90) kBR(322,602 a90-180) kBL(38,602 a180-270)  ※角度はエンジン表記(0=上,時計)
-//   壁: w1 左 x=8 y38..602 / w2 右 x=352 同 / w3 天井 y=8 x38..322 / w4 底 y=632 x38..322
-//   論理サイズ 360x640 は不変更。遊び領域だけが内側に丸く落ちる（枠は 0..8 と 352..360 等の環）。
+// board data — 実機「e SAO アリシゼーション 夜空」再現 (task7: スタジアム=胶囊 盤 + 上部LCD撤去)
+// 枠形状（task7: 盤そのものの形を胶囊にする。360x720、R/W=168/360=0.467、平坦部24px）
+//   弧(中心線 fw=8 の帯): kT1/kT2 = 中心(180,180) R168 t8, a270-360 / a0-90
+//                        kB1/kB2 = 中心(180,540) R168 t8, a90-180 / a180-270
+//   直壁: w1 左 x=12 y180..540 / w2 右 x=348 y180..540（上下は弧で閉じる）
+//         + 裏受け w3 y=4 / w4 y=716（弧が玉を外側へ退避させたとき枠内に留めるための受け。盤端の死蔵域を作らない）
+//   リターン帯内側レール: kD1/kD2 = 中心(180,180) R118 t6（上端弧と同心 → 幅29の帯が一周道になる）
+//   弧は各90°に分割（同一円の連続弧なので接線は途切れない。継ぎ目=盤頂/盤底の正上/真正下）
 //
-// 玉筋（task6-B: 5本の道）
-//   [1 発射レーン] launcher(26,596) → wk(x=10)/wj(x=35) の幅20の一直線レールを y618→248 まで上る
-//                  上がり損ないは dq(26,606) で還流（レーン底は kBL の弧で閉じる）
-//   [2 射出口]     レール上端 → wg(x=28,rot -40 の跳ね上げ板)で右/upへ弾き、wh(天井 y=200) と
-//                  wq(床 y=250,rot +6) の間の天井リターン帯を右へ走り、c6(120,252 R20 a270-360) で
-//                  盤上へ落とす。render 側に「EXIT→」の目印を描く（09-pachinko.js）
-//   [3 左打ちの道] 落下 → go(88,246 GOスルー/通過型) → fair(136,268 FAIR START) →
-//                  5玉目だけ rotor(180,300 R44) 捕捉 → 1/3 で mc HEARTヘソ(180,378 / wa,wb が案内)
-//                  残り4玉は plus(290,300) または釘盤を経由して [5 戻り道]
-//   [4 右打ちの道] レールを上がった玉が盤面右寄りに落ち rgL(42,548 rot-18)/rgR(78,548 rot+18) の
-//                  導き壁で ch 電チュー(60,576) へ落とす。左打ち中は closedLeft で閉 → 口で跳ね返る
-//   [5 戻り道]     入賞しなかった玉は w4 と kBL/kBR の弧に沿って落ち、do(110,614) / dn(252,614) で出る
+// 玉筋（5本の道 / 論理 360x720）
+//   [1 発射レーン] launcher(28,594 の発射フリッパー)で打ち出された玉が、左舷の直壁 w1(x=12) と
+//                  wj(x=42) の間の幅~23 レールを y594 → y200 まで上る（発射点は 28,520）。
+//                  上がり損ないは dq(28,570) で戻り、レーン底へ落ちる
+//   [2 射出口]     レール上端で wg(34,178 rot-45 の跳ね上げ板)に当たり、上端弧 kT1/kT2 に沿って右へ回る
+//                  （玉中心は盤頂 y≈25 まで上がる）。kD2 の終端(294,149) でリターン帯を離れ、
+//                  wq(285,185 rot-20) の傾床で左下へ落ち、go(268,238 136x64 盤面入口ゲート) へ。
+//                  render 側に「射出口」の目印と矢印（09-pachinko.js）
+//   [3 左打ちの道] go(268,238 GO通過) → fair(188,290 FAIR START) → 5玉に1玉だけ
+//                  rotor(180,355 R44) 捕捉 → 1/3 で mc HEARTヘソ(180,443 / wa,wb が案内)
+//                  残り4玉は plus(70,355) または釘盤を経由して [5 戻り道]
+//   [4 右打ちの道] 釘盤を抜けた玉が rgL(272,575 rot+18)/rgR(320,575 rot-18) の導き壁で
+//                  ch 電チュー(296,620) へ。左打ち中は closedLeft で閉 → 口で跳ね返る
+//   [5 戻り道]     入賞しなかった玉は下部弧 kB1/kB2 に沿って下に集まり do(105,640) / dn(185,655) で出る
+//                  （両アウト口は下部弧 R164 の内側に収める。枠を跨いだ口にすると玉が枠外へ逃げる）
 // このファイルが真実のソース。data/board.json は tools/sync-board.ps1 で同一内容に生成する。
-
+// 生成: tools/stadium-board.py（釘は旧盤の水平ミラー x'=360-x, y'=y+45。除去: 0 本）
 const SAO_BOARD_V2 = {
   "version": 1,
-  "tool": "sao-v2-builder/2",
+  "tool": "sao-v2-builder/3-stadium",
   "active": "pachinko",
   "boards": {
     "pachinko": {
-      "name": "sao-yozora-v5-capsule",
+      "name": "sao-yozora-v6-stadium",
       "w": 360,
-      "h": 640,
+      "h": 720,
       "parts": [
-        {"id": "rgL", "kind": "wall", "x": 44, "y": 530, "w": 4, "h": 28, "rot": -18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 28, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "rgR", "kind": "wall", "x": 76, "y": 530, "w": 4, "h": 28, "rot": 18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 28, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "kTL", "kind": "curve", "x": 46, "y": 46, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 270, "a1": 360, "restitution": 0.35, "active": true}},
-        {"id": "kTR", "kind": "curve", "x": 314, "y": 46, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 0, "a1": 90, "restitution": 0.35, "active": true}},
-        {"id": "kBR", "kind": "curve", "x": 314, "y": 594, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 90, "a1": 180, "restitution": 0.35, "active": true}},
-        {"id": "kBL", "kind": "curve", "x": 46, "y": 594, "w": 60, "h": 60, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 30, "thickness": 8, "a0": 180, "a1": 270, "restitution": 0.35, "active": true}},
-        {"id": "w1", "kind": "wall", "x": 8, "y": 320, "w": 8, "h": 624, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 624, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "w2", "kind": "wall", "x": 352, "y": 320, "w": 8, "h": 624, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 624, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "w3", "kind": "wall", "x": 180, "y": 8, "w": 344, "h": 8, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 344, "h": 8, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "w4", "kind": "wall", "x": 180, "y": 632, "w": 344, "h": 8, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 344, "h": 8, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "wj", "kind": "wall", "x": 35, "y": 433, "w": 5, "h": 338, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 5, "h": 338, "restitution": 0.15, "sensor": false, "active": true}},
-        {"id": "wk", "kind": "wall", "x": 10, "y": 402, "w": 5, "h": 400, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 5, "h": 400, "restitution": 0.15, "sensor": false, "active": true}},
-        {"id": "wh", "kind": "wall", "x": 67.0, "y": 200, "w": 114, "h": 6, "rot": 0, "visual": {"fill": "#5a6c8a", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Ceiling"}, "physics": {"shape": "rect", "w": 114, "h": 6, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "wg", "kind": "wall", "x": 28.0, "y": 222, "w": 46, "h": 5, "rot": -40, "visual": {"fill": "#6f86ad", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 46, "h": 5, "restitution": 0.5, "sensor": false, "active": true}},
-        {"id": "wq", "kind": "wall", "x": 78.0, "y": 250, "w": 80, "h": 6, "rot": 6, "visual": {"fill": "#5a6c8a", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 80, "h": 6, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "c6", "kind": "curve", "x": 120.0, "y": 252, "w": 40, "h": 40, "rot": 0, "visual": {"fill": "none", "stroke": "#7fd4ff", "lineWidth": 5, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 20, "thickness": 5, "a0": 270.0, "a1": 360.0, "restitution": 0.35, "active": true}},
-        {"id": "go", "kind": "mouth", "x": 88.0, "y": 246, "w": 66, "h": 48, "rot": 0, "visual": {"fill": "rgba(127,212,255,0.22)", "stroke": "#7fd4ff", "lineWidth": 2, "opacity": 1, "label": "GO"}, "physics": {"shape": "rect", "w": 66, "h": 48, "startTag": "go", "passthrough": true, "sensor": true, "active": true}},
-        {"id": "fair", "kind": "mouth", "x": 136.0, "y": 268, "w": 46, "h": 16, "rot": 0, "visual": {"fill": "rgba(255,209,102,0.30)", "stroke": "#ffd166", "lineWidth": 1, "opacity": 1, "label": "FAIR"}, "physics": {"shape": "rect", "w": 46, "h": 16, "startTag": "fair", "passthrough": true, "sensor": true, "active": true}},
-        {"id": "rotor", "kind": "rotor", "x": 180.0, "y": 300, "w": 88, "h": 88, "rot": 0, "visual": {"fill": "rgba(255,180,60,0.30)", "stroke": "#ffb43c", "lineWidth": 2, "opacity": 1, "label": "ROTOR"}, "physics": {"shape": "ellipse", "rx": 44, "ry": 44, "holes": 8, "orange": [0, 3, 5], "holeR": 8, "holeDist": 0.85, "slotW": 20, "slotTop": 40, "pOrange": 0.3333333333333333, "omega": 9, "fric": 0.35, "restitution": 0.3, "active": true}},
-        {"id": "mc", "kind": "mouth", "x": 180.0, "y": 378, "w": 24, "h": 22, "rot": 0, "visual": {"fill": "rgba(80,220,120,0.45)", "stroke": "#3fae66", "lineWidth": 1, "opacity": 1, "label": "HEART"}, "physics": {"shape": "rect", "w": 24, "h": 22, "startTag": "heso", "sensor": true, "active": true}},
-        {"id": "wa", "kind": "wall", "x": 208.0, "y": 360, "w": 4, "h": 34, "rot": 10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "wb", "kind": "wall", "x": 152.0, "y": 360, "w": 4, "h": 34, "rot": -10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
-        {"id": "plus", "kind": "plus", "x": 290.0, "y": 300, "w": 20, "h": 12, "rot": 0, "visual": {"fill": "rgba(150,120,255,0.4)", "stroke": "#8a6cff", "lineWidth": 1, "opacity": 1, "label": "PLUS"}, "physics": {"shape": "rect", "w": 20, "h": 12, "sensor": true, "active": true}},
-        {"id": "ch", "kind": "mouth", "x": 60.0, "y": 576, "w": 26, "h": 22, "rot": 0, "visual": {"fill": "rgba(76,201,240,0.45)", "stroke": "#4cc9f0", "lineWidth": 1, "opacity": 1, "label": "電チュー"}, "physics": {"shape": "rect", "w": 26, "h": 22, "startTag": "chucker", "sensor": true, "active": true, "closedLeft": true}},
-        {"id": "dn", "kind": "hole", "x": 252, "y": 614, "w": 136, "h": 28, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 136, "h": 28, "drainTag": "drain", "sensor": true, "active": true}},
-        {"id": "do", "kind": "hole", "x": 98, "y": 614, "w": 110, "h": 28, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 110, "h": 28, "drainTag": "drain", "sensor": true, "active": true}},
-        {"id": "dq", "kind": "hole", "x": 26, "y": 606, "w": 18, "h": 16, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.7)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 18, "h": 16, "drainTag": "drain", "sensor": true, "active": true}},
-        {"id": "launcher", "kind": "flipper", "x": 26, "y": 596, "w": 18, "h": 4, "rot": 0, "visual": {"fill": "rgba(255,143,90,0.7)", "stroke": "#a34d24", "lineWidth": 1, "opacity": 1, "label": "LAUNCH"}, "physics": {"shape": "rect", "length": 18, "height": 4, "pivot": 0.5, "baseAngle": 0, "maxAngle": 60, "dir": -1, "state": 0, "restitution": 0.5, "oneway": null, "maxRate": 14, "active": true}},
-        {"id": "p1", "kind": "peg", "x": 114.0, "y": 282, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p2", "kind": "peg", "x": 110.0, "y": 318, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p3", "kind": "peg", "x": 116.0, "y": 352, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p4", "kind": "peg", "x": 90.0, "y": 300, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p5", "kind": "peg", "x": 68.0, "y": 276, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p6", "kind": "peg", "x": 64.0, "y": 322, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p7", "kind": "peg", "x": 88.0, "y": 342, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p8", "kind": "peg", "x": 70.0, "y": 366, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p9", "kind": "peg", "x": 222.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p10", "kind": "peg", "x": 138.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p13", "kind": "peg", "x": 262.0, "y": 272, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p14", "kind": "peg", "x": 312.0, "y": 268, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p15", "kind": "peg", "x": 286.0, "y": 256, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p41", "kind": "peg", "x": 290.0, "y": 280, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p42", "kind": "peg", "x": 334.0, "y": 240, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p43", "kind": "peg", "x": 238.0, "y": 250, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p16", "kind": "peg", "x": 248.0, "y": 318, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p17", "kind": "peg", "x": 300.0, "y": 344, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p18", "kind": "peg", "x": 256.0, "y": 360, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p19", "kind": "peg", "x": 240.0, "y": 430, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p20", "kind": "peg", "x": 120.0, "y": 430, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p21", "kind": "peg", "x": 280.0, "y": 450, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p22", "kind": "peg", "x": 80.0, "y": 450, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p23", "kind": "peg", "x": 200.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p24", "kind": "peg", "x": 160.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p25", "kind": "peg", "x": 310.0, "y": 392, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p26", "kind": "peg", "x": 58.0, "y": 400, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p27", "kind": "peg", "x": 250.0, "y": 490, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p28", "kind": "peg", "x": 210.0, "y": 512, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p29", "kind": "peg", "x": 150.0, "y": 512, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p30", "kind": "peg", "x": 108.0, "y": 490, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p31", "kind": "peg", "x": 290.0, "y": 520, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p32", "kind": "peg", "x": 72.0, "y": 520, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p33", "kind": "peg", "x": 230.0, "y": 556, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p34", "kind": "peg", "x": 178.0, "y": 572, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p35", "kind": "peg", "x": 128.0, "y": 556, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p36", "kind": "peg", "x": 268.0, "y": 560, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p37", "kind": "peg", "x": 44.0, "y": 452, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p38", "kind": "peg", "x": 46.0, "y": 552, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p39", "kind": "peg", "x": 330.0, "y": 470, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
-        {"id": "p40", "kind": "peg", "x": 326.0, "y": 560, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}}
+        {"id": "kT1", "kind": "curve", "x": 180, "y": 180, "w": 336, "h": 336, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 168, "thickness": 8, "a0": 270, "a1": 360, "restitution": 0.35, "active": true, "keepInner": true}},
+        {"id": "kT2", "kind": "curve", "x": 180, "y": 180, "w": 336, "h": 336, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 168, "thickness": 8, "a0": 0, "a1": 90, "restitution": 0.35, "active": true, "keepInner": true}},
+        {"id": "kB1", "kind": "curve", "x": 180, "y": 540, "w": 336, "h": 336, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 168, "thickness": 8, "a0": 90, "a1": 180, "restitution": 0.35, "active": true, "keepInner": true}},
+        {"id": "kB2", "kind": "curve", "x": 180, "y": 540, "w": 336, "h": 336, "rot": 0, "visual": {"fill": "none", "stroke": "#8fa0c8", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 168, "thickness": 8, "a0": 180, "a1": 270, "restitution": 0.35, "active": true, "keepInner": true}},
+        {"id": "w1", "kind": "wall", "x": 12, "y": 360, "w": 8, "h": 360, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 360, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "w2", "kind": "wall", "x": 348, "y": 360, "w": 8, "h": 360, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "Frame"}, "physics": {"shape": "rect", "w": 8, "h": 360, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "kD1", "kind": "curve", "x": 180, "y": 180, "w": 236, "h": 236, "rot": 0, "visual": {"fill": "none", "stroke": "#6f86ad", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 118, "thickness": 6, "a0": 285, "a1": 360, "restitution": 0.35, "active": true, "keepInner": false}},
+        {"id": "kD2", "kind": "curve", "x": 180, "y": 180, "w": 236, "h": 236, "rot": 0, "visual": {"fill": "none", "stroke": "#6f86ad", "lineWidth": 2, "opacity": 1, "label": ""}, "physics": {"shape": "arc", "radius": 118, "thickness": 6, "a0": 0, "a1": 75, "restitution": 0.35, "active": true, "keepInner": false}},
+        {"id": "wj", "kind": "wall", "x": 42, "y": 390, "w": 5, "h": 380, "rot": 0, "visual": {"fill": "#454f6b", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 5, "h": 380, "restitution": 0.15, "sensor": false, "active": true}},
+        {"id": "launcher", "kind": "flipper", "x": 28, "y": 594, "w": 18, "h": 4, "rot": 0, "visual": {"fill": "rgba(255,143,90,0.7)", "stroke": "#a34d24", "lineWidth": 1, "opacity": 1, "label": "LAUNCH"}, "physics": {"shape": "rect", "length": 18, "height": 4, "pivot": 0.5, "baseAngle": 0, "maxAngle": 60, "dir": -1, "state": 0, "restitution": 0.5, "oneway": null, "maxRate": 14, "active": true}},
+        {"id": "dq", "kind": "hole", "x": 28, "y": 570, "w": 18, "h": 16, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.7)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 18, "h": 16, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "wg", "kind": "wall", "x": 34, "y": 178, "w": 52, "h": 5, "rot": -45, "visual": {"fill": "#6f86ad", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 52, "h": 5, "restitution": 0.5, "sensor": false, "active": true}},
+        {"id": "wq", "kind": "wall", "x": 285, "y": 185, "w": 100, "h": 6, "rot": -20, "visual": {"fill": "#5a6c8a", "stroke": "#8fa0c8", "lineWidth": 1, "opacity": 1, "label": "EXIT floor"}, "physics": {"shape": "rect", "w": 100, "h": 6, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "go", "kind": "mouth", "x": 268, "y": 238, "w": 136, "h": 64, "rot": 0, "visual": {"fill": "rgba(127,212,255,0.22)", "stroke": "#7fd4ff", "lineWidth": 2, "opacity": 1, "label": "GO"}, "physics": {"shape": "rect", "w": 136, "h": 64, "sensor": true, "active": true, "startTag": "go", "passthrough": true}},
+        {"id": "fair", "kind": "mouth", "x": 188, "y": 290, "w": 46, "h": 16, "rot": 0, "visual": {"fill": "rgba(255,209,102,0.30)", "stroke": "#ffd166", "lineWidth": 1, "opacity": 1, "label": "FAIR"}, "physics": {"shape": "rect", "w": 46, "h": 16, "sensor": true, "active": true, "startTag": "fair", "passthrough": true}},
+        {"id": "rotor", "kind": "rotor", "x": 180, "y": 355, "w": 88, "h": 88, "rot": 0, "visual": {"fill": "rgba(255,180,60,0.30)", "stroke": "#ffb43c", "lineWidth": 2, "opacity": 1, "label": "ROTOR"}, "physics": {"shape": "ellipse", "rx": 44, "ry": 44, "holes": 8, "orange": [0, 3, 5], "holeR": 8, "holeDist": 0.85, "slotW": 20, "slotTop": 40, "pOrange": 0.3333333333333333, "omega": 9, "fric": 0.35, "restitution": 0.3, "active": true}},
+        {"id": "mc", "kind": "mouth", "x": 180, "y": 443, "w": 24, "h": 22, "rot": 0, "visual": {"fill": "rgba(80,220,120,0.45)", "stroke": "#3fae66", "lineWidth": 1, "opacity": 1, "label": "HEART"}, "physics": {"shape": "rect", "w": 24, "h": 22, "sensor": true, "active": true, "startTag": "heso"}},
+        {"id": "wa", "kind": "wall", "x": 152, "y": 415, "w": 4, "h": 34, "rot": -10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "wb", "kind": "wall", "x": 208, "y": 415, "w": 4, "h": 34, "rot": 10, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 34, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "plus", "kind": "plus", "x": 70, "y": 355, "w": 20, "h": 12, "rot": 0, "visual": {"fill": "rgba(150,120,255,0.4)", "stroke": "#8a6cff", "lineWidth": 1, "opacity": 1, "label": "PLUS"}, "physics": {"shape": "rect", "w": 20, "h": 12, "sensor": true, "active": true}},
+        {"id": "rgL", "kind": "wall", "x": 272, "y": 575, "w": 4, "h": 30, "rot": 18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 30, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "rgR", "kind": "wall", "x": 320, "y": 575, "w": 4, "h": 30, "rot": -18, "visual": {"fill": "#4f5a78", "stroke": "rgba(0,0,0,0)", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "rect", "w": 4, "h": 30, "restitution": 0.35, "sensor": false, "active": true}},
+        {"id": "ch", "kind": "mouth", "x": 296, "y": 620, "w": 26, "h": 22, "rot": 0, "visual": {"fill": "rgba(76,201,240,0.45)", "stroke": "#4cc9f0", "lineWidth": 1, "opacity": 1, "label": "電チュー"}, "physics": {"shape": "rect", "w": 26, "h": 22, "sensor": true, "active": true, "startTag": "chucker", "closedLeft": true}},
+        {"id": "dn", "kind": "hole", "x": 180, "y": 680, "w": 100, "h": 20, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 100, "h": 20, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "do", "kind": "hole", "x": 105, "y": 640, "w": 70, "h": 24, "rot": 0, "visual": {"fill": "rgba(20,20,30,0.8)", "stroke": "#333", "lineWidth": 1, "opacity": 1, "label": "drain"}, "physics": {"shape": "rect", "w": 70, "h": 24, "drainTag": "drain", "sensor": true, "active": true}},
+        {"id": "p1", "kind": "peg", "x": 246.0, "y": 327, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p2", "kind": "peg", "x": 250.0, "y": 363, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p3", "kind": "peg", "x": 244.0, "y": 397, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p4", "kind": "peg", "x": 270.0, "y": 345, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p5", "kind": "peg", "x": 292.0, "y": 321, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p6", "kind": "peg", "x": 296.0, "y": 367, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p7", "kind": "peg", "x": 272.0, "y": 387, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p8", "kind": "peg", "x": 290.0, "y": 411, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p9", "kind": "peg", "x": 138.0, "y": 437, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p10", "kind": "peg", "x": 222.0, "y": 437, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#cfc6a0", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p13", "kind": "peg", "x": 98.0, "y": 317, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p15", "kind": "peg", "x": 74.0, "y": 301, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p41", "kind": "peg", "x": 70.0, "y": 325, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p43", "kind": "peg", "x": 122.0, "y": 295, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 5, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p16", "kind": "peg", "x": 112.0, "y": 363, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p18", "kind": "peg", "x": 104.0, "y": 405, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#b9a4ff", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p19", "kind": "peg", "x": 120.0, "y": 475, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p20", "kind": "peg", "x": 240.0, "y": 475, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p21", "kind": "peg", "x": 80.0, "y": 495, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p22", "kind": "peg", "x": 280.0, "y": 495, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p23", "kind": "peg", "x": 160.0, "y": 497, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p24", "kind": "peg", "x": 200.0, "y": 497, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p26", "kind": "peg", "x": 302.0, "y": 445, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p27", "kind": "peg", "x": 110.0, "y": 535, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p28", "kind": "peg", "x": 150.0, "y": 557, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p29", "kind": "peg", "x": 210.0, "y": 557, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p30", "kind": "peg", "x": 252.0, "y": 535, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p31", "kind": "peg", "x": 70.0, "y": 565, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p32", "kind": "peg", "x": 288.0, "y": 565, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p33", "kind": "peg", "x": 130.0, "y": 601, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p34", "kind": "peg", "x": 182.0, "y": 617, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p35", "kind": "peg", "x": 232.0, "y": 601, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p36", "kind": "peg", "x": 92.0, "y": 605, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p37", "kind": "peg", "x": 316.0, "y": 497, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}},
+        {"id": "p38", "kind": "peg", "x": 314.0, "y": 597, "w": 8, "h": 8, "rot": 0, "visual": {"fill": "#e8b45a", "stroke": "#8a6a2f", "lineWidth": 1, "opacity": 1, "label": ""}, "physics": {"shape": "circle", "radius": 4, "restitution": 0.3, "jitter": 6, "active": true}}
       ]
     }
   }
@@ -1220,7 +1216,10 @@ PachinkoPhysics.prototype.parseParts = function (list) {
       part = { kind: 'annulus', x: p.x, y: p.y,
         R: R, t: A.thickness != null ? A.thickness : 5,
         a0: (A.a0 != null ? A.a0 : 0) * PHYS_D2R, a1: (A.a1 != null ? A.a1 : 360) * PHYS_D2R,
-        rot: (p.rot || 0) * PHYS_D2R, rest: A.restitution != null ? A.restitution : 0.35, tag: p.id };
+        rot: (p.rot || 0) * PHYS_D2R, rest: A.restitution != null ? A.restitution : 0.35, tag: p.id,
+        // keepInner: 盤枠の弧专用。高速の玉が帯の中心線を跨いだとき、帯の外側（盤端の死蔵領域）へ
+        //   弾き出さず、内側（遊び領域）へ戻す。task7 実測で timeout 63.9%（玉が枠の外で往復）の対策。
+        keepInner: !!A.keepInner };
       this.parts.push(part);
       this.partBB.push([p.x - R - part.t - this.ballR - 2, p.y - R - part.t - this.ballR - 2, p.x + R + part.t + this.ballR + 2, p.y + R + part.t + this.ballR + 2]);
     } else if (p.kind === 'flipper') {
@@ -1524,10 +1523,11 @@ PachinkoPhysics.prototype.hitAnnulus = function (b, p) {
   const rel = ((a - p.a0) % PHYS_TAU + PHYS_TAU) % PHYS_TAU;
   if (rel > span + 0.002 && span < PHYS_TAU - 0.002) return;
   const nx = dx / d, ny = dy / d;
-  if (d < R) { // inside edge: push inward (hard snap for tunneling)
+  if (d < R || p.keepInner) { // inside edge: push inward (hard snap for tunneling)
     b.x = p.x + nx * (R - t / 2 - br); b.y = p.y + ny * (R - t / 2 - br);
     const vn = b.vx * nx + b.vy * ny;
     if (vn < 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
+    else if (p.keepInner && vn > 0) { b.vx -= (1 + p.rest) * vn * nx; b.vy -= (1 + p.rest) * vn * ny; }
   } else { // outer edge: push outward
     b.x = p.x + nx * (R + t / 2 + br); b.y = p.y + ny * (R + t / 2 + br);
     const vn = b.vx * nx + b.vy * ny;
@@ -1709,9 +1709,9 @@ PachinkoPhysics.prototype.hitSensor = function (b, s) {
   //   縦だけ殺すと受け皿（導き壁）の中で往復して滞留するので、横へ押し出して戻り道へ落とす。
   if (s.closedLeft && b.mode === 'left') {
     b.y = s.y - s.h / 2 - this.ballR - 1;
-    b.vy = -(120 + this.rng() * 120);                 // 口から押し上げる（口の上で往復して滞留させない）
+    b.vy = -(600 + this.rng() * 400);                  // g=9500 に対して口から抜けるだけの仰角（19..43px 戻る）
     const side = b.x < s.x ? -1 : 1;
-    b.vx += side * (150 + this.rng() * 130);          // 口の外（戻り道側）へ払い出す
+    b.vx += side * (350 + this.rng() * 250);           // 口の外（戻り道側）へ払い出す
     this.events.push({ type: 'chclosed', x: b.x, y: b.y, t: this.t, mode: b.mode, ball: b });
     return;
   }
@@ -1862,38 +1862,36 @@ const CG = CONFIG.pachinko.geo;
 const BOARD_PC = SAO_BOARD_V2.boards.pachinko;
 let PC_PHYS = null;                     // syncGeo → rebuildPcPhys()
 let PC_TRAY_TOP = CG.trayTop;           // 出玉トレー帯の上部
-let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars が決定論生成)
 // FAIR START 機械式カウンターは state.pachinko.fairCycle（保存対象。実機の機械式カン＝巻戻さない）
 // pc.resTimer = 保留消化の残り時間 ms（演出時間が回転の律速）
 const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }; // 台上玉 = PC_PHYS.balls
+// 盤面全体の夜空の星（task7: 上部LCDの代わりではなく、盤そのものの地。決定的生成＝ゲームRNGを消費しない）
+const PC_SKY = (function () {
+  let s = 20261210; const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const a = [];
+  for (let i = 0; i < 48; i++) a.push({ x: 26 + r() * 308, y: 30 + r() * 656, r: 0.7 + r() * 1.2, a: 0.18 + r() * 0.5 });
+  return a;
+})();
 
-/* ── 物理オプション（task6 B: 板を水平ミラー → 左レーン打ち出し）──
-   launchX/rightX = 左レーン中心 x=22.5（wk=10 / wj=35 の間）。**左打ち・右打ちとも同じレーン**を使う。
-     選択理由: 右打ちだけを電チュー直入れにすると、天井リターン帯(wh/wq)と GO/FAIR の配線が
-     右打ちで無経路になり「FAIR 5玉に1玉」の機械構造と切り離される。実機も右打ちは同じ打ち出し口を
-     使う（特図2は電チュー側のゲートで受ける）ため、同じレーンへ打ち上げて盤面を流す構成を維持した。
-   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値（板のミラーで不変更）。
+/* ── 物理オプション（task7: 胶囊盤 360x720。左舷の直線に沿った発射レーン）──
+   launchX/rightX = 左レーン中心 x=28（枠 w1 内縁 x=16 / レーン内側壁 wj x=42 の間）。
+     **左打ち・右打ちとも同じレーン**を使う。選択理由: 右打ちだけを電チュー直入れにすると、
+     上端リターン帯(kT1/kT2 + kD1/kD2)と GO/FAIR の配線が右打ちで無経路になり「FAIR 5玉に1玉」の
+     機械構造と切り離される。実機も右打ちは同じ打ち出し口を使う（特図2は電チュー側のゲートで受ける）。
+   launchV: レーン底(560) から上端弧を回って射出口(y≈150)へ登り切る値（4200 のまま。未調整）。
    flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
-   stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
-     [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
+   stallKick: 钉間で挟まった玉が1ホップで抜け切る程度（実機にない人工的エネルギー注入なので最小限）
    hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
      当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
      → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 26, launchY: 590,
-  rightX: 26, rightV: 3800,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 28, launchY: 520,
+  rightX: 28, rightV: 3800,
   stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
   PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
   PC_PHYS.rng = rng;                    // ゲームRNG共有(確率は実物理が決定)
   pc.rot = 0; pc.swings.length = 0;
-}
-function buildPcStars() {
-  // 星は CG.screen 全域を埋める（大型LCD化で面積あたり密度を旧 240x52=24星 に揃える）
-  const s = CG.screen;
-  PC_STARS.length = 0;
-  const n = Math.max(24, Math.round(24 * (s.w * s.h) / (240 * 52)));
-  for (let i = 0; i < n; i++) PC_STARS.push({ x: s.x + 6 + rng() * (s.w - 12), y: s.y + 5 + rng() * (s.h - 10), r: 0.7 + rng() * 1.2, a: 0.25 + rng() * 0.6 });
 }
 function rotorOmega() { const r = PC_PHYS && PC_PHYS.rotors[0]; return r ? r.omega : 9; }
 
@@ -2169,12 +2167,20 @@ function pachinkoUpdate(dt, input) {
 }
 
 /* ═══════════════════════ 描画（view=見た目。部品は板JSONを直接描画）═══════════════════════ */
-/* ── 筐体内枠（実機のプラ枠）task6 A: 盤の論理サイズ 360x640 は変更せず、描画のみで枠を出す。
-   CSS 側(#boardWrap)のカプセル額縁と重ねることで、上下ラウンドした筐体の内側嵌め込みを表現する。
-   物理壁 w1..w4 は x 0..8 / 352..360 / y 0..8 / 632..640 なので、枠幅 5 は遊び field を侵食しない。
+/* ── 筐体内枠（実機のプラ枠）task7: 盤の輪郭そのものが胶囊(スタジアム)。
+   物理弧 kT1/kT2 = 中心(180,180) R168 t8 / kB1/kB2 = 中心(180,540) R168 t8、直壁 w1 x=12 / w2 x=348。
+   → 枠の帯は「半径164..172 の上半円環 + 上下同 + x8..16 / x344..352 の直線帯」。
+     平坦部(中心線) 24px、R/W = 168/360 = 0.467。CSS 側は形を決めず額縁の厚みだけ（style.css）。
    ★task6 退行の直接原因（実測・修正済み）: roundRectPath が内部で beginPath() を呼んでいたため、
      外周パスが失われ fill('evenodd') が「内側の四角全体」を枠色で塗り潰していた（＝盤面が真っ暗で
      無描画に見えた。ロジックは動く／console エラーなし）。→ パス開始は呼び出し側の責務に変更。*/
+function stadiumPath(c, r) {
+  // 上弧(180,180) を左端から天頂経由で右端へ、下弧(180,540) を右端から底部経由で左端へ。
+  // 直線部分は arc 間の auto lineTo で左右辺になる（= 物理 w1/w2 と同一の接線）。
+  c.arc(180, 180, r, Math.PI, 0, false);
+  c.arc(180, 540, r, 0, Math.PI, false);
+  c.closePath();
+}
 function roundRectPath(c, x, y, w, h, rTop, rBot) {
   c.moveTo(x + rTop, y);
   c.lineTo(x + w - rTop, y); c.quadraticCurveTo(x + w, y, x + w, y + rTop);
@@ -2184,22 +2190,16 @@ function roundRectPath(c, x, y, w, h, rTop, rBot) {
   c.closePath();
 }
 function drawPcCabinetFrame(c, W, H) {
-  // 物理轮廓と同一曲率: 弧 kTL/kTR/kBR/kBL = 中心(46,46)(314,46)(314,594)(46,594) R30 thickness8
-  //   → 枠の帯は「外側: (4,4,352,632) r34」「内側: (12,12,336,616) r26」の環。CSS 側は形を決めずに角丸だけ寄せる。
-  const oX = 4, oY = 4, oW = W - 8, oH = H - 8, oR = 34;
-  const iX = 12, iY = 12, iW = W - 24, iH = H - 24, iR = 26;
   c.save();
   const gr = c.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, '#3a4667'); gr.addColorStop(0.5, '#232c47'); gr.addColorStop(1, '#161d31');
   c.beginPath();                             // 外周 + 内周（evenodd で額縁の環のみを塗る）
-  roundRectPath(c, oX, oY, oW, oH, oR, oR);
-  roundRectPath(c, iX, iY, iW, iH, iR, iR);
+  stadiumPath(c, 172);                       // 弧の帯の外縁（盤端から 8）
+  stadiumPath(c, 164);                       // 弧の帯の内縁（遊び領域の輪郭）
   c.fillStyle = gr; c.fill('evenodd');
-  c.beginPath();                             // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
-  roundRectPath(c, iX - 0.5, iY - 0.5, iW + 1, iH + 1, iR, iR);
+  c.beginPath(); stadiumPath(c, 163.5);      // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
   c.strokeStyle = 'rgba(143,160,200,0.55)'; c.lineWidth = 1; c.stroke();
-  c.beginPath();                             // 外側の艶
-  roundRectPath(c, oX - 0.5, oY - 0.5, oW + 1, oH + 1, oR, oR);
+  c.beginPath(); stadiumPath(c, 172.5);      // 外側の艶
   c.strokeStyle = 'rgba(255,255,255,0.10)'; c.stroke();
   c.restore();
 }
@@ -2211,35 +2211,28 @@ function pachinkoRender() {
   const W = PHYS.boardW, H = PHYS.boardH;
   const ses = state.pachinko.session;
   const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
-  // 板背景（夜空=深夜の青紫）
+  // 板背景（夜空=深夜の青紫）。task7: 上部LCDを撤去したので地色は単一。
+  //   上部 = 上端弧に沿ったリターン帯（玉の通り道）/ 中部 = 釘盤 / 下部 = 戻り・アウト。
   c.fillStyle = '#161024'; c.fillRect(0, 0, W, H);
-  // 大画面(実機の上部大型LCD = 夜空帯)。釘盤より先に描く→釘盤の玉/部品が常に手前。
+  // 上端リターン帯（半径118..168 の上半円環）を淡く光らせて「道」を見せる
+  c.beginPath();
+  c.arc(180, 180, 168, Math.PI, 0, false);
+  c.arc(180, 180, 118, 0, Math.PI, true);
+  c.closePath();
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.10)' : 'rgba(127,212,255,0.09)'; c.fill();
+  // 星（盤全体の夜空地。LCD ではない — 盤面そのものの背景）
   {
-    const s = CG.screen;
-    const gr = c.createLinearGradient(0, s.y, 0, s.y + s.h);
-    gr.addColorStop(0, '#0a1030'); gr.addColorStop(1, '#14244f');
-    c.fillStyle = gr; c.fillRect(s.x, s.y, s.w, s.h);
-    c.save(); c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
     const t0 = pc.rot * 0.35;
-    for (const st of PC_STARS) { c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13)); c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill(); }
+    for (let i = 0; i < PC_SKY.length; i++) {
+      const st = PC_SKY[i];
+      c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13));
+      c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill();
+    }
     c.globalAlpha = 1;
-    c.fillStyle = 'rgba(207,228,255,0.35)'; c.font = '700 11px sans-serif'; c.textAlign = 'right';
-    c.fillText('SAO', s.x + s.w - 8, s.y + 16);
-    c.restore();
-    c.strokeStyle = '#2a3358'; c.lineWidth = 2; c.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
   }
-  // 釘盤帯(LCD の下の帯)の地色 + LCD との境界枠
-  {
-    const ft = CG.fieldTop != null ? CG.fieldTop : (CG.screen.y + CG.screen.h);
-    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(12, ft + 2, W - 24, PC_TRAY_TOP - ft - 4);
-    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(12.5, ft + 2.5, W - 25, PC_TRAY_TOP - ft - 5);
-    c.strokeStyle = 'rgba(125,143,191,0.35)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(12, ft + 6.5); c.lineTo(W - 12, ft + 6.5); c.stroke();   // LCD 枠との二重線
-    c.fillStyle = 'rgba(207,228,255,.45)'; c.font = '700 9px sans-serif'; c.textAlign = 'left';
-    c.fillText('釘盤', 18, ft + 14);
-  }
-  // 発射レーン(左・x=12.5..32.5)内部グロー(inSes=赤)
-  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(12.5, 248, 20, 390);
+  // 発射レーン(左舷 x=16..39.5)内部グロー(inSes=赤)
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.07)';
+  c.fillRect(16, 200, 23.5, 400);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -2248,14 +2241,14 @@ function pachinkoRender() {
   // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
   for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
   for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
-  // 道の目印（task6-B: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
+  // 道の目印（task7: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
   c.font = '700 9px sans-serif'; c.textAlign = 'left';
-  c.fillStyle = 'rgba(127,212,255,.55)'; c.fillText('発射', 15, 574);
-  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 44, 232);
+  c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射', 18, 536);
+  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 244, 138);
   c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(34, 236); c.lineTo(52, 236); c.moveTo(48, 232); c.lineTo(52, 236); c.lineTo(48, 240); c.stroke();
+  c.beginPath(); c.moveTo(288, 142); c.lineTo(300, 152); c.moveTo(300, 152); c.lineTo(293, 151); c.moveTo(300, 152); c.lineTo(299, 145); c.stroke();
   c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
-  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 38, 598);
+  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 258, 664);
   // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
   const br = PC_PHYS.ballR;
   for (const b of PC_PHYS.balls) {
@@ -2885,7 +2878,7 @@ function syncGeo() {
   PIPE_TOP = SG.pipeTop;
   buildPegs(); buildPipes();
   PC_TRAY_TOP = CG.trayTop;
-  buildPcStars(); rebuildPcPhys();
+  rebuildPcPhys();   // task7: 上部LCD廃止 → buildPcStars は削除（星は描かない）
   PB_CHANNEL = PG.channel; PB_ENTER_Y = PG.enterY;
   PB_POCKET_Y = PG.pocket.y; PB_POCKET_X0 = PG.pocket.x0; PB_POCKET_X1 = PG.pocket.x1; PB_POCKET_CD = PG.pocket.centerDepth;
   PB_DRAIN_Y = PHYS.boardH + PG.drainY; FLIP_LEN = PG.flip.len; FLIP_R = PG.flip.r;

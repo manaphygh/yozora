@@ -24,12 +24,15 @@ import sys
 BOARD = sys.argv[1] if len(sys.argv) > 1 else "data/board.json"
 NBALLS = int(sys.argv[2]) if len(sys.argv) > 2 else 1000
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 20261210
+TRACE = "--trace" in sys.argv          # 先頭玉の玉筋を 0.05s 刻みで print（構造デバッグ用）
+TRACE_T = 3.0
+ANNUL_LOG = []               # 弧が「外側へ押し出した」事例（構造バグ切り分け用）
 
 # --- js/09-pachinko.js pachPhysOpts() と同期させる値 ---
 G = 9500.0
 BALL_R = 7.0
 DRAG = 0.12
-LAUNCH_X, LAUNCH_Y = 26.0, 590.0  # task6: 左レーン中心。カプセル化でレーン底が上がった（旧 23,618）
+LAUNCH_X, LAUNCH_Y = 28.0, 520.0  # task7: 胶囊盤の左舷レーン中心（js/09-pachinko.js pachPhysOpts と同期）
 LAUNCH_V, LAUNCH_VJIT, LAUNCH_XJIT = 4200.0, 100.0, 2.5
 STALL_SPEED, STALL_TIME, STALL_KICK = 45.0, 1.6, (160.0, 300.0)
 MAX_LIFE = 25.0
@@ -38,13 +41,15 @@ LAUNCH_RATE = 4.2          # CONFIG.pachinko.launchRate（玉/秒）
 RES_MAX = 4                # CONFIG.pachinko.resMax（保留 最大4個）
 EFFECT_MS_NORMAL = 1600.0  # CONFIG.pachinko.effectMs.normal（保留1個の消化=1変動の時間）
 SUB = 1.0 / 600.0          # JS は 1/240 + CCD。本simはサブステップを細かくして代替
-BOARD_W, BOARD_H = 360.0, 640.0
+BOARD_W, BOARD_H = 360.0, 720.0   # task7: 胶囊盤（load_parts で板JSONから上書き）
 
 
 def load_parts(path):
+    global BOARD_W, BOARD_H
     with open(path, "r", encoding="utf-8-sig") as f:
         data = json.load(f)
     board = data["boards"]["pachinko"]
+    BOARD_W, BOARD_H = float(board["w"]), float(board["h"])
     solids, sensors, rotors = [], [], []
     for p in board["parts"]:
         A = p.get("physics") or {}
@@ -65,7 +70,8 @@ def load_parts(path):
                            A.get("radius", min(p["w"], p["h"]) / 2.0),
                            A.get("thickness", 5),
                            math.radians(A.get("a0", 0)), math.radians(A.get("a1", 360)),
-                           math.radians(p.get("rot", 0)), A.get("restitution", 0.35)))
+                           math.radians(p.get("rot", 0)), A.get("restitution", 0.35),
+                            bool(A.get("keepInner", False))))
         elif k in ("plus", "mouth"):
             sensors.append(("oneway", p["id"], p["x"], p["y"],
                             A.get("w", p["w"]), A.get("h", p["h"]),
@@ -157,7 +163,8 @@ def hit_obb(b, s):
 
 
 def hit_annulus(b, s):
-    _, _, cx, cy, R, t, a0, a1, rot, rest = s
+    _, _, cx, cy, R, t, a0, a1, rot, rest = s[:10]
+    keep = s[10] if len(s) > 10 else False
     dx, dy = b["x"] - cx, b["y"] - cy
     d = math.hypot(dx, dy)
     d_out, d_in = R + t / 2 + BALL_R, max(0.0, R - t / 2 - BALL_R)
@@ -172,7 +179,11 @@ def hit_annulus(b, s):
     if d < 1e-9:
         return
     nx, ny = dx / d, dy / d
-    if d < R:
+    if TRACE and d >= R and len(ANNUL_LOG) < 8:
+        ANNUL_LOG.append(s[1])
+        print("  ANNUL-OUT %s d=%.1f prev=(%.1f,%.1f) pos=(%.1f,%.1f) v=(%.0f,%.0f)" %
+              (s[1], d, b["px"], b["py"], b["x"], b["y"], b["vx"], b["vy"]))
+    if d < R or keep:   # keepInner: 枠弧は貫通しても内側へ戻す（外側へ弾き出さない）
         b["x"], b["y"] = cx + nx * (R - t / 2 - BALL_R), cy + ny * (R - t / 2 - BALL_R)
         vn = b["vx"] * nx + b["vy"] * ny
         if vn < 0:
@@ -296,6 +307,9 @@ def main():
                 else:
                     hit_annulus(b, s)
 
+            if TRACE and bi == 0 and b["age"] <= TRACE_T and int(b["age"] / 0.05) != int((b["age"] - SUB) / 0.05):
+                print("  t=%.2f (%6.1f,%6.1f) v=(%7.1f,%7.1f)" % (b["age"], b["x"], b["y"], b["vx"], b["vy"]))
+
             # rotor: 円盤として衝突 + FAIR START 仕分け球の捕捉
             if rotor:
                 rx, ry = rotor["rx"], rotor["ry"]
@@ -342,9 +356,9 @@ def main():
                     tag = s[7]
                     if len(s) > 9 and s[9]:      # closedLeft: 左打ち中は閉じた電チュー（口から押し上げ・横へ払い出す）
                         b["y"] = s[3] - s[5] / 2 - BALL_R - 1.0
-                        b["vy"] = -(120 + random.random() * 120)
+                        b["vy"] = -(600 + random.random() * 400)
                         side = -1 if b["x"] < s[2] else 1
-                        b["vx"] += side * (150 + random.random() * 130)
+                        b["vx"] += side * (350 + random.random() * 250)
                         detail["ch_closed"] = detail.get("ch_closed", 0) + 1
                         continue
                     if tag == "go":

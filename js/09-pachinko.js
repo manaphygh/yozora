@@ -18,38 +18,36 @@ const CG = CONFIG.pachinko.geo;
 const BOARD_PC = SAO_BOARD_V2.boards.pachinko;
 let PC_PHYS = null;                     // syncGeo → rebuildPcPhys()
 let PC_TRAY_TOP = CG.trayTop;           // 出玉トレー帯の上部
-let PC_STARS = [];                      // 大画面(夜空)の星(buildPcStars が決定論生成)
 // FAIR START 機械式カウンターは state.pachinko.fairCycle（保存対象。実機の機械式カン＝巻戻さない）
 // pc.resTimer = 保留消化の残り時間 ms（演出時間が回転の律速）
 const pc = { fireAccum: 0, rot: 0, swings: [], fx: null, pops: [], resTimer: 0 }; // 台上玉 = PC_PHYS.balls
+// 盤面全体の夜空の星（task7: 上部LCDの代わりではなく、盤そのものの地。決定的生成＝ゲームRNGを消費しない）
+const PC_SKY = (function () {
+  let s = 20261210; const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const a = [];
+  for (let i = 0; i < 48; i++) a.push({ x: 26 + r() * 308, y: 30 + r() * 656, r: 0.7 + r() * 1.2, a: 0.18 + r() * 0.5 });
+  return a;
+})();
 
-/* ── 物理オプション（task6 B: 板を水平ミラー → 左レーン打ち出し）──
-   launchX/rightX = 左レーン中心 x=22.5（wk=10 / wj=35 の間）。**左打ち・右打ちとも同じレーン**を使う。
-     選択理由: 右打ちだけを電チュー直入れにすると、天井リターン帯(wh/wq)と GO/FAIR の配線が
-     右打ちで無経路になり「FAIR 5玉に1玉」の機械構造と切り離される。実機も右打ちは同じ打ち出し口を
-     使う（特図2は電チュー側のゲートで受ける）ため、同じレーンへ打ち上げて盤面を流す構成を維持した。
-   launchV: レーン bottom(618) から天井リターン帯(≈215)へ登り切る値（板のミラーで不変更）。
+/* ── 物理オプション（task7: 胶囊盤 360x720。左舷の直線に沿った発射レーン）──
+   launchX/rightX = 左レーン中心 x=28（枠 w1 内縁 x=16 / レーン内側壁 wj x=42 の間）。
+     **左打ち・右打ちとも同じレーン**を使う。選択理由: 右打ちだけを電チュー直入れにすると、
+     上端リターン帯(kT1/kT2 + kD1/kD2)と GO/FAIR の配線が右打ちで無経路になり「FAIR 5玉に1玉」の
+     機械構造と切り離される。実機も右打ちは同じ打ち出し口を使う（特図2は電チュー側のゲートで受ける）。
+   launchV: レーン底(560) から上端弧を回って射出口(y≈150)へ登り切る値（4200 のまま。未調整）。
    flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
-   stallKick: 釘盤帯が狭くなったため最小限へ。実機にない人工的エネルギー注入なので
-     [320,640]→[160,300]（钉間で挟まった玉が1ホップで抜け切る程度。帯を横断する大きさではない）
+   stallKick: 钉間で挟まった玉が1ホップで抜け切る程度（実機にない人工的エネルギー注入なので最小限）
    hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
      当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
      → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 26, launchY: 590,
-  rightX: 26, rightV: 3800,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 28, launchY: 520,
+  rightX: 28, rightV: 3800,
   stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
   PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
   PC_PHYS.rng = rng;                    // ゲームRNG共有(確率は実物理が決定)
   pc.rot = 0; pc.swings.length = 0;
-}
-function buildPcStars() {
-  // 星は CG.screen 全域を埋める（大型LCD化で面積あたり密度を旧 240x52=24星 に揃える）
-  const s = CG.screen;
-  PC_STARS.length = 0;
-  const n = Math.max(24, Math.round(24 * (s.w * s.h) / (240 * 52)));
-  for (let i = 0; i < n; i++) PC_STARS.push({ x: s.x + 6 + rng() * (s.w - 12), y: s.y + 5 + rng() * (s.h - 10), r: 0.7 + rng() * 1.2, a: 0.25 + rng() * 0.6 });
 }
 function rotorOmega() { const r = PC_PHYS && PC_PHYS.rotors[0]; return r ? r.omega : 9; }
 
@@ -325,12 +323,20 @@ function pachinkoUpdate(dt, input) {
 }
 
 /* ═══════════════════════ 描画（view=見た目。部品は板JSONを直接描画）═══════════════════════ */
-/* ── 筐体内枠（実機のプラ枠）task6 A: 盤の論理サイズ 360x640 は変更せず、描画のみで枠を出す。
-   CSS 側(#boardWrap)のカプセル額縁と重ねることで、上下ラウンドした筐体の内側嵌め込みを表現する。
-   物理壁 w1..w4 は x 0..8 / 352..360 / y 0..8 / 632..640 なので、枠幅 5 は遊び field を侵食しない。
+/* ── 筐体内枠（実機のプラ枠）task7: 盤の輪郭そのものが胶囊(スタジアム)。
+   物理弧 kT1/kT2 = 中心(180,180) R168 t8 / kB1/kB2 = 中心(180,540) R168 t8、直壁 w1 x=12 / w2 x=348。
+   → 枠の帯は「半径164..172 の上半円環 + 上下同 + x8..16 / x344..352 の直線帯」。
+     平坦部(中心線) 24px、R/W = 168/360 = 0.467。CSS 側は形を決めず額縁の厚みだけ（style.css）。
    ★task6 退行の直接原因（実測・修正済み）: roundRectPath が内部で beginPath() を呼んでいたため、
      外周パスが失われ fill('evenodd') が「内側の四角全体」を枠色で塗り潰していた（＝盤面が真っ暗で
      無描画に見えた。ロジックは動く／console エラーなし）。→ パス開始は呼び出し側の責務に変更。*/
+function stadiumPath(c, r) {
+  // 上弧(180,180) を左端から天頂経由で右端へ、下弧(180,540) を右端から底部経由で左端へ。
+  // 直線部分は arc 間の auto lineTo で左右辺になる（= 物理 w1/w2 と同一の接線）。
+  c.arc(180, 180, r, Math.PI, 0, false);
+  c.arc(180, 540, r, 0, Math.PI, false);
+  c.closePath();
+}
 function roundRectPath(c, x, y, w, h, rTop, rBot) {
   c.moveTo(x + rTop, y);
   c.lineTo(x + w - rTop, y); c.quadraticCurveTo(x + w, y, x + w, y + rTop);
@@ -340,22 +346,16 @@ function roundRectPath(c, x, y, w, h, rTop, rBot) {
   c.closePath();
 }
 function drawPcCabinetFrame(c, W, H) {
-  // 物理轮廓と同一曲率: 弧 kTL/kTR/kBR/kBL = 中心(46,46)(314,46)(314,594)(46,594) R30 thickness8
-  //   → 枠の帯は「外側: (4,4,352,632) r34」「内側: (12,12,336,616) r26」の環。CSS 側は形を決めずに角丸だけ寄せる。
-  const oX = 4, oY = 4, oW = W - 8, oH = H - 8, oR = 34;
-  const iX = 12, iY = 12, iW = W - 24, iH = H - 24, iR = 26;
   c.save();
   const gr = c.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, '#3a4667'); gr.addColorStop(0.5, '#232c47'); gr.addColorStop(1, '#161d31');
   c.beginPath();                             // 外周 + 内周（evenodd で額縁の環のみを塗る）
-  roundRectPath(c, oX, oY, oW, oH, oR, oR);
-  roundRectPath(c, iX, iY, iW, iH, iR, iR);
+  stadiumPath(c, 172);                       // 弧の帯の外縁（盤端から 8）
+  stadiumPath(c, 164);                       // 弧の帯の内縁（遊び領域の輪郭）
   c.fillStyle = gr; c.fill('evenodd');
-  c.beginPath();                             // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
-  roundRectPath(c, iX - 0.5, iY - 0.5, iW + 1, iH + 1, iR, iR);
+  c.beginPath(); stadiumPath(c, 163.5);      // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
   c.strokeStyle = 'rgba(143,160,200,0.55)'; c.lineWidth = 1; c.stroke();
-  c.beginPath();                             // 外側の艶
-  roundRectPath(c, oX - 0.5, oY - 0.5, oW + 1, oH + 1, oR, oR);
+  c.beginPath(); stadiumPath(c, 172.5);      // 外側の艶
   c.strokeStyle = 'rgba(255,255,255,0.10)'; c.stroke();
   c.restore();
 }
@@ -367,35 +367,28 @@ function pachinkoRender() {
   const W = PHYS.boardW, H = PHYS.boardH;
   const ses = state.pachinko.session;
   const inSes = !!(ses && (ses.mode === 'sr' || ses.mode === 'wou'));
-  // 板背景（夜空=深夜の青紫）
+  // 板背景（夜空=深夜の青紫）。task7: 上部LCDを撤去したので地色は単一。
+  //   上部 = 上端弧に沿ったリターン帯（玉の通り道）/ 中部 = 釘盤 / 下部 = 戻り・アウト。
   c.fillStyle = '#161024'; c.fillRect(0, 0, W, H);
-  // 大画面(実機の上部大型LCD = 夜空帯)。釘盤より先に描く→釘盤の玉/部品が常に手前。
+  // 上端リターン帯（半径118..168 の上半円環）を淡く光らせて「道」を見せる
+  c.beginPath();
+  c.arc(180, 180, 168, Math.PI, 0, false);
+  c.arc(180, 180, 118, 0, Math.PI, true);
+  c.closePath();
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.10)' : 'rgba(127,212,255,0.09)'; c.fill();
+  // 星（盤全体の夜空地。LCD ではない — 盤面そのものの背景）
   {
-    const s = CG.screen;
-    const gr = c.createLinearGradient(0, s.y, 0, s.y + s.h);
-    gr.addColorStop(0, '#0a1030'); gr.addColorStop(1, '#14244f');
-    c.fillStyle = gr; c.fillRect(s.x, s.y, s.w, s.h);
-    c.save(); c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
     const t0 = pc.rot * 0.35;
-    for (const st of PC_STARS) { c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13)); c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill(); }
+    for (let i = 0; i < PC_SKY.length; i++) {
+      const st = PC_SKY[i];
+      c.globalAlpha = st.a * (0.6 + 0.4 * Math.sin(t0 * 2 + st.x * 0.13));
+      c.fillStyle = '#cfe4ff'; c.beginPath(); c.arc(st.x, st.y, st.r, 0, PC_TAU); c.fill();
+    }
     c.globalAlpha = 1;
-    c.fillStyle = 'rgba(207,228,255,0.35)'; c.font = '700 11px sans-serif'; c.textAlign = 'right';
-    c.fillText('SAO', s.x + s.w - 8, s.y + 16);
-    c.restore();
-    c.strokeStyle = '#2a3358'; c.lineWidth = 2; c.strokeRect(s.x + 1, s.y + 1, s.w - 2, s.h - 2);
   }
-  // 釘盤帯(LCD の下の帯)の地色 + LCD との境界枠
-  {
-    const ft = CG.fieldTop != null ? CG.fieldTop : (CG.screen.y + CG.screen.h);
-    c.fillStyle = 'rgba(30,24,52,0.55)'; c.fillRect(12, ft + 2, W - 24, PC_TRAY_TOP - ft - 4);
-    c.strokeStyle = '#7d8fbf'; c.lineWidth = 2; c.strokeRect(12.5, ft + 2.5, W - 25, PC_TRAY_TOP - ft - 5);
-    c.strokeStyle = 'rgba(125,143,191,0.35)'; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(12, ft + 6.5); c.lineTo(W - 12, ft + 6.5); c.stroke();   // LCD 枠との二重線
-    c.fillStyle = 'rgba(207,228,255,.45)'; c.font = '700 9px sans-serif'; c.textAlign = 'left';
-    c.fillText('釘盤', 18, ft + 14);
-  }
-  // 発射レーン(左・x=12.5..32.5)内部グロー(inSes=赤)
-  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.05)'; c.fillRect(12.5, 248, 20, 390);
+  // 発射レーン(左舷 x=16..39.5)内部グロー(inSes=赤)
+  c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.07)';
+  c.fillRect(16, 200, 23.5, 400);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -404,14 +397,14 @@ function pachinkoRender() {
   // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
   for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
   for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
-  // 道の目印（task6-B: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
+  // 道の目印（task7: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
   c.font = '700 9px sans-serif'; c.textAlign = 'left';
-  c.fillStyle = 'rgba(127,212,255,.55)'; c.fillText('発射', 15, 574);
-  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 44, 232);
+  c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射', 18, 536);
+  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 244, 138);
   c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(34, 236); c.lineTo(52, 236); c.moveTo(48, 232); c.lineTo(52, 236); c.lineTo(48, 240); c.stroke();
+  c.beginPath(); c.moveTo(288, 142); c.lineTo(300, 152); c.moveTo(300, 152); c.lineTo(293, 151); c.moveTo(300, 152); c.lineTo(299, 145); c.stroke();
   c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
-  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 38, 598);
+  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 258, 664);
   // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
   const br = PC_PHYS.ballR;
   for (const b of PC_PHYS.balls) {

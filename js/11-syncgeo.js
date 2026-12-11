@@ -10,7 +10,7 @@ function syncGeo() {
   PIPE_TOP = SG.pipeTop;
   buildPegs(); buildPipes();
   PC_TRAY_TOP = CG.trayTop;
-  buildPcStars(); rebuildPcPhys();
+  rebuildPcPhys();   // task7: 上部LCD廃止 → buildPcStars は削除（星は描かない）
   PB_CHANNEL = PG.channel; PB_ENTER_Y = PG.enterY;
   PB_POCKET_Y = PG.pocket.y; PB_POCKET_X0 = PG.pocket.x0; PB_POCKET_X1 = PG.pocket.x1; PB_POCKET_CD = PG.pocket.centerDepth;
   PB_DRAIN_Y = PHYS.boardH + PG.drainY; FLIP_LEN = PG.flip.len; FLIP_R = PG.flip.r;

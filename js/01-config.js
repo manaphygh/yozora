@@ -14,7 +14,7 @@ const CONFIG = {
 
   // 共有物理定数（3台共用。PHYS getter 経由で参照 → コンソールで変更すると物理に即反映）
   physics: {
-    boardW: 360, boardH: 640,          // 台サイズ（論理px。変更後は __game.rebuild() で canvas 再サイズ）
+    boardW: 360, boardH: 720,          // 台サイズ（論理px。task7: 胶囊盤は 360x720。変更後は __game.rebuild() で canvas 再サイズ）
     ballR: 9, pegR: 8,                 // 玉半径 / 釘半径
     gravity: 1500,                     // 重力 px/s²
     pegRest: 0.55, wallRest: 0.5,      // 反発係数（釘 / 外壁）
@@ -134,13 +134,10 @@ const CONFIG = {
     // 台レイアウト（実機風: 下中央発射 → 上 FAIR START回転体 → 直下 HEART。実物理 PachinkoPhysics + SAO夜空板が経済を駆動。
     // guide/lip・2口dest は実機構造で表現 → 座標は板 JSON(SAO_BOARD_V2) 管理。見た目変更は __game で検証）
     geo: {
-      // 大画面（実機と同じく上部が大型LCD。全面640の約1/3 = 40..204）
-      // 釘盤帯 = y 210..640（430px）。session 帯 6..38 の直下、釘盤の直上。
-      // 大画面（実機と同じく上部が大型LCD）。task6-A: カプセル枠の内縁(x12..348)に収める。
-      screen: { x: 14, y: 40, w: 332, h: 164 },
-      fieldTop: 204,               // 釘盤帯の上限（=screen 下端。render の境界枠）
-      trayTop: 587,
-      tray: { margin: 8, bandH: 38, dots: { cols: 50, dx: 6.8, ox: 14, oy: 14, rowH: 8, r: 2.6, maxRow: 38 } },
+      // task7: 上部の大型LCDを撤去。上端は胶囊弧に沿ったリターン帯（玉の通り道）なので
+      //        screen / fieldTop は廃止（盤全体の地色は単一。上部=道・中部=釘盤・下部=戻り/アウト）。
+      trayTop: 704,              // 出玉トレー帯 = 胶囊の下部弧の直下（盤端 712..720 と重なる薄帯）
+      tray: { margin: 60, bandH: 16, dots: { cols: 24, dx: 6.8, ox: 112, oy: 6, rowH: 8, r: 2.2, maxRow: 12 } },
       pop: { rise: 26, life: 1.1 },
     },
   },
