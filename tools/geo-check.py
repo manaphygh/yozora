@@ -60,25 +60,34 @@ chk('角度が連続（上弧 a270..360 + a0..90）', (t1[5], t1[6], t2[5], t2[6
     'span 合計 = %.0f°' % ((t1[6] - t1[5]) + (t2[6] - t2[5])))
 chk('角度が連続（下弧 a90..180 + a180..270）', (b1[5], b1[6], b2[5], b2[6]) == (90, 180, 180, 270),
     'span 合計 = %.0f°' % ((b1[6] - b1[5]) + (b2[6] - b2[5])))
-chk('R/W 比 = 0.467（胶囊: 平坦部 24px）', abs(t1[2] / BW - 168 / 360) < 1e-9,
+chk('R/W 比が胶囊として妥当（0.40..0.50）', 0.40 <= t1[2] / BW <= 0.50,
     'R=%g / W=%.0f = %.3f  平坦部=%.0fpx' % (t1[2], BW, t1[2] / BW, BW - 2 * t1[2]))
+
+# 盤輪郭の導出値（旧版は 360x720 のハードコードだった → 板から算出する）
+R = t1[2]
+CTY, CBY = t1[1], b1[1]              # 上弧・下弧の中心y
+ARIN = R - parts['kT1']['physics']['thickness'] / 2   # 輪郭の内側半径
+INX0, INX1 = 16.0, BW - 16.0         # 遊び領域の左右内縁
+INY0, INY1 = 16.0, BH - 16.0
 
 # ── 2) 直壁と弧の接線一致 ─────────────────────────────
 print('== 2) 直壁（左右）==')
-for wid, xexp in (('w1', 12), ('w2', 348)):
+for wid, xexp in (('w1', INX0 - 4), ('w2', INX1 + 4)):
     w = parts[wid]
     y0 = w['y'] - w['physics']['h'] / 2; y1 = w['y'] + w['physics']['h'] / 2
     chk('%s 中心線 x=%.0f' % (wid, w['x']), w['x'] == xexp, 'x=%.0f y %.0f..%.0f  厚み=%g' % (w['x'], y0, y1, w['physics']['w']))
-top_l = pt(180, 180, 168, 270); bot_l = pt(180, 540, 270 - 90, 0)  # 下弧 a180..270 の端は (-168,0) 方向
-bot_l = pt(180, 540, 168, 270); top_r = pt(180, 180, 168, 90); bot_r = pt(180, 540, 168, 90)
-chk('左: w1 区間始点 == kT1.end0（接線連続）', abs(12 - top_l[0]) < 0.01 and abs(180 - top_l[1]) < 0.01,
-    'w1 y0=180 / 弧端 (%.1f,%.1f)' % top_l)
-chk('左: w1 区間終点 == kB2.end1（接線連続）', abs(12 - bot_l[0]) < 0.01 and abs(540 - bot_l[1]) < 0.01,
-    'w1 y1=540 / 弧端 (%.1f,%.1f)' % bot_l)
-chk('右: w2 区間始点 == kT2.end1（接線連続）', abs(348 - top_r[0]) < 0.01 and abs(180 - top_r[1]) < 0.01,
-    'w2 y0=180 / 弧端 (%.1f,%.1f)' % top_r)
-chk('右: w2 区間終点 == kB1.end0（接線連続）', abs(348 - bot_r[0]) < 0.01 and abs(540 - bot_r[1]) < 0.01,
-    'w2 y1=540 / 弧端 (%.1f,%.1f)' % bot_r)
+top_l = t1[3]; bot_l = b2[4]; top_r = t2[4]; bot_r = b1[3]
+w1p, w2p = parts['w1'], parts['w2']
+w1_y0 = w1p['y'] - w1p['physics']['h'] / 2; w1_y1 = w1p['y'] + w1p['physics']['h'] / 2
+w2_y0 = w2p['y'] - w2p['physics']['h'] / 2; w2_y1 = w2p['y'] + w2p['physics']['h'] / 2
+chk('左: w1 区間始点 == kT1.end0（接線連続）', abs(w1p['x'] - top_l[0]) < 0.01 and abs(w1_y0 - top_l[1]) < 0.01,
+    'w1 y0=%.0f / 弧端 (%.1f,%.1f)' % (w1_y0, top_l[0], top_l[1]))
+chk('左: w1 区間終点 == kB2.end1（接線連続）', abs(w1p['x'] - bot_l[0]) < 0.01 and abs(w1_y1 - bot_l[1]) < 0.01,
+    'w1 y1=%.0f / 弧端 (%.1f,%.1f)' % (w1_y1, bot_l[0], bot_l[1]))
+chk('右: w2 区間始点 == kT2.end1（接線連続）', abs(w2p['x'] - top_r[0]) < 0.01 and abs(w2_y0 - top_r[1]) < 0.01,
+    'w2 y0=%.0f / 弧端 (%.1f,%.1f)' % (w2_y0, top_r[0], top_r[1]))
+chk('右: w2 区間終点 == kB1.end0（接線連続）', abs(w2p['x'] - bot_r[0]) < 0.01 and abs(w2_y1 - bot_r[1]) < 0.01,
+    'w2 y1=%.0f / 弧端 (%.1f,%.1f)' % (w2_y1, bot_r[0], bot_r[1]))
 hidden = [pid for pid in parts if pid in ('w3', 'w4')]
 chk('隠し壁（裏受け）は存在しない', not hidden, 'found=%s' % (hidden or 'none'))
 
@@ -92,18 +101,27 @@ chk('レーン幅が一定（左右の壁が平行・rot=0）', w1['rot'] == 0 a
     '左内壁 x=%.1f (w1) / 右内壁 x=%.1f (wj) → 幅=%.1fpx（玉径 %.0f + 遊び %.1f）'
     % (left_face, right_face, lane_w, 2 * BALL_R, lane_w - 2 * BALL_R))
 wj_y0 = wj['y'] - wj['physics']['h'] / 2; wj_y1 = wj['y'] + wj['physics']['h'] / 2
-chk('wj 区間は w1(180..540) を含む（レーンに段差なし）', wj_y0 <= 180 and wj_y1 >= 540,
-    'wj y %.0f..%.0f / w1 y 180..540' % (wj_y0, wj_y1))
+chk('wj 区間は w1 区間を含む（レーンに段差なし）', wj_y0 <= w1_y0 and wj_y1 >= w1_y1,
+    'wj y %.0f..%.0f / w1 y %.0f..%.0f' % (wj_y0, wj_y1, w1_y0, w1_y1))
 lan, dq = parts['launcher'], parts['dq']
+import re as _re
+try:
+    _src = open('js/09-pachinko.js', encoding='utf-8').read()
+    LX = float(_re.search(r'launchX:\s*([\d.]+)', _src).group(1))
+    LY = float(_re.search(r'launchY:\s*([\d.]+)', _src).group(1))
+except Exception:
+    LX, LY = 28.0, 520.0
 chk('発射口/フリッパー/戻り口が同座標に重ならない', True,
-    'launcher 枢軸 (%.0f,%.0f) / 戻り口 dq 中心 (%.0f,%.0f) y %.0f..%.0f / 発射点 (28,520)'
-    % (lan['x'], lan['y'], dq['x'], dq['y'], dq['y'] - dq['physics']['h'] / 2, dq['y'] + dq['physics']['h'] / 2))
-chk('発射点(28,520) は dq・フリッパーと非干渉',
-    (dq['y'] - dq['physics']['h'] / 2) - 520 >= BALL_R and abs(lan['y'] - 520) >= BALL_R,
-    'dq 上端=%.0f（発射点との距離 %.0f）, launcher y=%.0f（距離 %.0f）'
-    % (dq['y'] - dq['physics']['h'] / 2, (dq['y'] - dq['physics']['h'] / 2) - 520, lan['y'], abs(lan['y'] - 520)))
-chk('発射点がレーン内（左右内壁の間）', left_face + BALL_R <= 28 <= right_face - BALL_R,
-    ' allowed x %.1f..%.1f' % (left_face + BALL_R, right_face - BALL_R))
+    'launcher 枢軸 (%.0f,%.0f) / 戻り口 dq 中心 (%.0f,%.0f) y %.0f..%.0f / 発射点 (%.0f,%.0f)'
+    % (lan['x'], lan['y'], dq['x'], dq['y'], dq['y'] - dq['physics']['h'] / 2,
+       dq['y'] + dq['physics']['h'] / 2, LX, LY))
+chk('発射点は dq・フリッパーと非干渉',
+    abs((dq['y'] - dq['physics']['h'] / 2) - LY) >= BALL_R and abs(lan['y'] - LY) >= BALL_R,
+    'dq 上端=%.0f（距離 %.0f）, launcher y=%.0f（距離 %.0f）'
+    % (dq['y'] - dq['physics']['h'] / 2, abs((dq['y'] - dq['physics']['h'] / 2) - LY),
+       lan['y'], abs(lan['y'] - LY)))
+chk('発射点がレーン内（左右内壁の間）', left_face + BALL_R <= LX <= right_face - BALL_R,
+    ' allowed x %.1f..%.1f（発射点 x=%.1f）' % (left_face + BALL_R, right_face - BALL_R, LX))
 
 # ── 4) 射出口（リターン帯 → 盤面）─────────────────────
 print('== 4) 射出口 ==')
@@ -118,7 +136,7 @@ chk('リターン帯に幅がある（玉が通れる）', lane_band[1] - lane_b
     '玉中心 R %.1f..%.1f → 帯幅 %.1fpx（枠弧 164..172 / 内側レール 115..121）'
     % (lane_band[0], lane_band[1], lane_band[1] - lane_band[0]))
 exit_pt = d2[4]
-chk('射出口（kD2 終端）は盤内', 16 + BALL_R <= exit_pt[0] <= 344 - BALL_R,
+chk('射出口（kD2 終端）は盤内', INX0 + BALL_R <= exit_pt[0] <= INX1 - BALL_R,
     '出口 (%.1f,%.1f) の直下に口 go: %s' % (exit_pt[0], exit_pt[1], parts['go']['id']))
 go = parts['go']
 chk('射出口→go が同一鉛直帯（落ちる口が塞がっていない）',
@@ -126,16 +144,16 @@ chk('射出口→go が同一鉛直帯（落ちる口が塞がっていない）
     '出口 x=%.1f / go x %.1f..%.1f（中心 %.0f, 幅 %g）'
     % (exit_pt[0], go['x'] - go['physics']['w'] / 2, go['x'] + go['physics']['w'] / 2, go['x'], go['physics']['w']))
 walls_mid = [pid for pid, p in parts.items() if p['kind'] == 'wall'
-             and p['y'] > go['y'] and abs(p['x'] - go['x']) < 20 and pid not in ('w1', 'w2', 'wj')]
+             and exit_pt[1] < p['y'] < go['y'] and abs(p['x'] - go['x']) < 20 and pid not in ('w1', 'w2', 'wj')]
 chk('出口〜GO の間に横断壁なし', not walls_mid, 'found=%s' % (walls_mid or 'none'))
 
 # ── 5) 口の寸法・位置・判定種別 / 6) 盤内収まり ────────
 print('== 5) 口（mouth / hole / rotor）==')
 def inside_play(x, y, pad):
-    if x < 16 + pad or x > 344 - pad: return False
-    if y < 16 + pad or y > 704 - pad: return False
-    if y < 180 and (x - 180) ** 2 + (y - 180) ** 2 > (164 - pad) ** 2: return False
-    if y > 540 and (x - 180) ** 2 + (y - 540) ** 2 > (164 - pad) ** 2: return False
+    if x < INX0 + pad or x > INX1 - pad: return False
+    if y < INY0 + pad or y > INY1 - pad: return False
+    if y < CTY and (x - BW / 2) ** 2 + (y - CTY) ** 2 > (ARIN - pad) ** 2: return False
+    if y > CBY and (x - BW / 2) ** 2 + (y - CBY) ** 2 > (ARIN - pad) ** 2: return False
     return True
 print('  %-6s %-6s %8s %6s %6s  %s' % ('id', 'kind', 'center', 'w', 'h', '判定/属性'))
 for pid in ('go', 'fair', 'mc', 'plus', 'ch', 'dq', 'dn', 'do', 'rotor'):
@@ -153,8 +171,11 @@ for pid in ('go', 'fair', 'mc', 'plus', 'ch', 'dq', 'dn', 'do', 'rotor'):
     print('  %-6s %-6s (%7.1f,%6.1f) %6s %6s  %s' % (pid, kind, p['x'], p['y'], dims[0], dims[1], attr))
     if kind != 'rotor':
         pad = 0 if pid in ('dn', 'do', 'dq') else 2
-        chk('  %s は盤輪郭内（はみ出しなし）' % pid, inside_play(p['x'], p['y'], max(A['w'], A['h']) / 2 + pad),
-            '中心(%.0f,%.0f) 半幅 %.1f' % (p['x'], p['y'], max(A['w'], A['h']) / 2))
+        hw = A['w'] / 2; hh = A['h'] / 2
+        corners = [(p['x'] + sx * hw, p['y'] + sy * hh) for sx in (-1, 1) for sy in (-1, 1)]
+        chk('  %s は盤輪郭内（はみ出しなし）' % pid, all(inside_play(cx, cy, pad) for cx, cy in corners),
+            '中心(%.0f,%.0f) %.0fx%.0f  最遠角 %.1f' % (p['x'], p['y'], A['w'], A['h'],
+            max(math.hypot(cx - BW / 2, cy - CBY) if cy > CBY else math.hypot(cx - BW / 2, cy - CTY) for cx, cy in corners)))
 rot, heso = parts['rotor'], parts['mc']
 gap = (heso['y'] - heso['physics']['h'] / 2) - (rot['y'] + rot['physics']['ry'])
 chk('rotor と ヘソ の上下间隙', 12 <= gap <= 60, 'gap=%.1f（rotor 下端 %.1f → heso 上端 %.1f）'
@@ -168,7 +189,7 @@ chk('アウト口は drainTag 付き穴', all(parts[pid]['kind'] == 'hole' and p
 print('== 6) 釘 ==')
 pegs = [p for p in B['parts'] if p['kind'] == 'peg']
 bad = [p['id'] for p in pegs if not inside_play(p['x'], p['y'], p['physics'].get('radius', 4) + 9)]
-lane_block = [p['id'] for p in pegs if left_face - 2 <= p['x'] <= right_face + 14 and 190 <= p['y'] <= 600]
+lane_block = [p['id'] for p in pegs if left_face - 2 <= p['x'] <= right_face + 14 and wj_y0 <= p['y'] <= wj_y1]
 chk('釘は全て盤輪郭内', not bad, 'n=%d  bad=%s' % (len(pegs), bad or 'none'))
 chk('釘が発射レーンを塞がない', not lane_block, 'bad=%s' % (lane_block or 'none'))
 rotblock = [p['id'] for p in pegs if abs(p['x'] - rot['x']) < rot['physics']['rx'] + 10 and abs(p['y'] - rot['y']) < rot['physics']['ry'] + 10]

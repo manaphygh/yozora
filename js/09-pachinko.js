@@ -34,14 +34,16 @@ const PC_SKY = (function () {
      **左打ち・右打ちとも同じレーン**を使う。選択理由: 右打ちだけを電チュー直入れにすると、
      上端リターン帯(kT1/kT2 + kD1/kD2)と GO/FAIR の配線が右打ちで無経路になり「FAIR 5玉に1玉」の
      機械構造と切り離される。実機も右打ちは同じ打ち出し口を使う（特図2は電チュー側のゲートで受ける）。
-   launchV: レーン底(560) から上端弧を回って射出口(y≈150)へ登り切る値（4200 のまま。未調整）。
+   launchV: レーン内発射点(28,470) から上端弧を回って射出口(y≈180)へ登り切る値（4200 のまま。未調整）。
+     発射点は w1/wj のレーン区間(220..500) **内**、フリッパー(486) の上、戻り口 dq(540) の上に置く。
+     レーン区間より下で打ち出すと案内壁がないため玉がレーンを上がれない（task8 で実測）。
    flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
    stallKick: 钉間で挟まった玉が1ホップで抜け切る程度（実機にない人工的エネルギー注入なので最小限）
    hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
      当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
      → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 28, launchY: 520,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 28, launchY: 470,
   rightX: 28, rightV: 3800,
   stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
