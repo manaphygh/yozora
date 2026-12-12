@@ -77,7 +77,7 @@ aside{background:#12161f;overflow-y:auto;overflow-x:hidden}
 <div class="sep"></div>
 <div class="grp" style="margin-left:auto">
 <button id="bSave">board.json</button>
-<button id="bJs">07-board.js 書出</button>
+<button id="bJs" title="js/07-board.js と同一形のテキストを書き出します（.txt で届くので .js にリネーム）">07-board.js 書出</button>
 <button id="bLoad">load JSON</button>
 <button id="bNew">new</button>
 </div>
@@ -1622,8 +1622,10 @@ function exportBoardJs(){
   L.push('    }');
   L.push('  }');
   L.push('};');
-  downloadBlob(new Blob([L.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}),'07-board.js');
-  toast('07-board.js を書き出しました（js/07-board.js を差し替え → sync-board.ps1 → geo-check.py）');
+  // .js そのままでダウンロードするとブラウザが「安全でないファイル」として保留する
+  // （実測: 未確認 *.crdownload で止まった）。→ .txt で出し、受け取り後に拡張子を .js へ。
+  downloadBlob(new Blob([L.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}),'07-board.js.txt');
+  toast('07-board.js.txt を書き出しました。js/07-board.js にリネームして差し替えてください');
 }
 function num(v,d){const n=parseFloat(v);return isFinite(n)?n:d;}
 function normBoard(raw){
