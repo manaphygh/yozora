@@ -14,7 +14,7 @@ const CONFIG = {
 
   // 共有物理定数（3台共用。PHYS getter 経由で参照 → コンソールで変更すると物理に即反映）
   physics: {
-    boardW: 360, boardH: 720,          // 台サイズ（論理px。task7: 胶囊盤は 360x720。変更後は __game.rebuild() で canvas 再サイズ）
+    boardW: 450, boardH: 720,          // 台サイズ（論理px。task8: 胶囊盤は 450x720。板JSONの w/h と必ず一致させる）
     ballR: 9, pegR: 8,                 // 玉半径 / 釘半径
     gravity: 1500,                     // 重力 px/s²
     pegRest: 0.55, wallRest: 0.5,      // 反発係数（釘 / 外壁）

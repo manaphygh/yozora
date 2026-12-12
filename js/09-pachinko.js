@@ -325,18 +325,26 @@ function pachinkoUpdate(dt, input) {
 }
 
 /* ═══════════════════════ 描画（view=見た目。部品は板JSONを直接描画）═══════════════════════ */
-/* ── 筐体内枠（実機のプラ枠）task7: 盤の輪郭そのものが胶囊(スタジアム)。
-   物理弧 kT1/kT2 = 中心(180,180) R168 t8 / kB1/kB2 = 中心(180,540) R168 t8、直壁 w1 x=12 / w2 x=348。
-   → 枠の帯は「半径164..172 の上半円環 + 上下同 + x8..16 / x344..352 の直線帯」。
-     平坦部(中心線) 24px、R/W = 168/360 = 0.467。CSS 側は形を決めず額縁の厚みだけ（style.css）。
+/* ── 筐体内枠（実機のプラ枠）。盤の輪郭そのものが胶囊(スタジアム)。
+   枠の中心線・半径・厚みは **板JSONの物理弧 kT1/kB1 から読む**（task8 で 360→450 に widened した際、
+   描画側に 360x720 の数値をハードコードしたままにして枠と物理が食い違ったため）。
+   CSS 側は形を決めず額縁の厚みだけ寄与する（style.css）。
    ★task6 退行の直接原因（実測・修正済み）: roundRectPath が内部で beginPath() を呼んでいたため、
      外周パスが失われ fill('evenodd') が「内側の四角全体」を枠色で塗り潰していた（＝盤面が真っ暗で
      無描画に見えた。ロジックは動く／console エラーなし）。→ パス開始は呼び出し側の責務に変更。*/
-function stadiumPath(c, r) {
-  // 上弧(180,180) を左端から天頂経由で右端へ、下弧(180,540) を右端から底部経由で左端へ。
+function pcOutline() {                  // 板JSONから枠の形状を導出（無ければ 450x720 の既定値）
+  const find = id => (BOARD_PC && BOARD_PC.parts) ? BOARD_PC.parts.find(p => p.id === id) : null;
+  const t = find('kT1'), b = find('kB1');
+  return { cx: t ? t.x : PHYS.boardW / 2, cy: t ? t.y : 225,
+           bx: b ? b.x : PHYS.boardW / 2, by: b ? b.y : 495,
+           r: t && t.physics ? t.physics.radius : 213,
+           t: t && t.physics ? (t.physics.thickness || 8) : 8 };
+}
+function stadiumPath(c, o, r) {
+  // 上弧の左端から天頂経由で右端へ、下弧の右端から底部経由で左端へ。
   // 直線部分は arc 間の auto lineTo で左右辺になる（= 物理 w1/w2 と同一の接線）。
-  c.arc(180, 180, r, Math.PI, 0, false);
-  c.arc(180, 540, r, 0, Math.PI, false);
+  c.arc(o.cx, o.cy, r, Math.PI, 0, false);
+  c.arc(o.bx, o.by, r, 0, Math.PI, false);
   c.closePath();
 }
 function roundRectPath(c, x, y, w, h, rTop, rBot) {
@@ -349,15 +357,17 @@ function roundRectPath(c, x, y, w, h, rTop, rBot) {
 }
 function drawPcCabinetFrame(c, W, H) {
   c.save();
+  const o = pcOutline();
+  const rOut = o.r + o.t / 2, rIn = o.r - o.t / 2;   // 弧の帯の外縁 / 内縁
   const gr = c.createLinearGradient(0, 0, 0, H);
   gr.addColorStop(0, '#3a4667'); gr.addColorStop(0.5, '#232c47'); gr.addColorStop(1, '#161d31');
   c.beginPath();                             // 外周 + 内周（evenodd で額縁の環のみを塗る）
-  stadiumPath(c, 172);                       // 弧の帯の外縁（盤端から 8）
-  stadiumPath(c, 164);                       // 弧の帯の内縁（遊び領域の輪郭）
+  stadiumPath(c, o, rOut);
+  stadiumPath(c, o, rIn);
   c.fillStyle = gr; c.fill('evenodd');
-  c.beginPath(); stadiumPath(c, 163.5);      // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
+  c.beginPath(); stadiumPath(c, o, rIn - 0.5);   // 内側の光るライン（枠の内縁 = 遊び領域の輪郭）
   c.strokeStyle = 'rgba(143,160,200,0.55)'; c.lineWidth = 1; c.stroke();
-  c.beginPath(); stadiumPath(c, 172.5);      // 外側の艶
+  c.beginPath(); stadiumPath(c, o, rOut + 0.5);  // 外側の艶
   c.strokeStyle = 'rgba(255,255,255,0.10)'; c.stroke();
   c.restore();
 }
@@ -388,9 +398,9 @@ function pachinkoRender() {
     }
     c.globalAlpha = 1;
   }
-  // 発射レーン(左舷 x=16..39.5)内部グロー(inSes=赤)
+  // 発射レーン(左舷 x=16..39.5 / y 220..500)内部グロー(inSes=赤)
   c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.07)';
-  c.fillRect(16, 200, 23.5, 400);
+  c.fillRect(16, 220, 23.5, 280);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -399,14 +409,14 @@ function pachinkoRender() {
   // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
   for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
   for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
-  // 道の目印（task7: 発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ）
+  // 道の目印（発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ。座標は 450x720 準拠）
   c.font = '700 9px sans-serif'; c.textAlign = 'left';
-  c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射', 18, 536);
-  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 244, 138);
+  c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射', 18, 516);
+  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 300, 150);
   c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(288, 142); c.lineTo(300, 152); c.moveTo(300, 152); c.lineTo(293, 151); c.moveTo(300, 152); c.lineTo(299, 145); c.stroke();
+  c.beginPath(); c.moveTo(344, 156); c.lineTo(368, 174); c.moveTo(368, 174); c.lineTo(359, 172); c.moveTo(368, 174); c.lineTo(366, 164); c.stroke();
   c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
-  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 258, 664);
+  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 292, 640);
   // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
   const br = PC_PHYS.ballR;
   for (const b of PC_PHYS.balls) {
