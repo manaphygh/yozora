@@ -8,9 +8,17 @@
 </head>
 <body>
 <div id="app">
-  <div id="upgPanel" class="panel">
-    <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
-    <div id="upgList"></div>
+  <div id="sideCol">
+    <div id="upgPanel" class="panel">
+      <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
+      <div id="upgList"></div>
+    </div>
+
+    <div id="bgStrip" class="panel">
+      <div class="line"><span class="k">🟡 スマボ</span><span class="v" id="bgLine1">-</span></div>
+      <div class="line"><span class="k">🔴 パチンコ</span><span class="v" id="bgLine2">-</span></div>
+      <div class="line"><span class="k">⚪ ピンボール</span><span class="v" id="bgLine3">-</span></div>
+    </div>
   </div>
 
   <div id="mainCol">
@@ -37,12 +45,6 @@
   <div id="pbPanel" class="panel" style="display:none">
     <div class="pb-row"><span class="pb-lbl">ボールセーバー</span><button id="pbSaverBtn">ON</button></div>
     <div class="pb-row"><span class="pb-lbl">使う倍率玉</span><div id="pbRankRow"></div></div>
-  </div>
-
-  <div id="bgStrip" class="panel">
-    <div class="line"><span class="k">🟡 スマボ</span><span class="v" id="bgLine1">-</span></div>
-    <div class="line"><span class="k">🔴 パチンコ</span><span class="v" id="bgLine2">-</span></div>
-    <div class="line"><span class="k">⚪ ピンボール</span><span class="v" id="bgLine3">-</span></div>
   </div>
 
   <nav id="tabs">

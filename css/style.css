@@ -11,15 +11,19 @@ html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
 body{ display:flex; justify-content:center; min-height:100vh; user-select:none; }
 #app{ width:100%; max-width:520px; display:flex; flex-direction:column; gap:10px; padding:12px 12px 24px; }
 #mainCol{ display:flex; flex-direction:column; gap:10px; min-width:0; order:1; }
-#upgPanel{ order:2; }                     /* 狭い画面では盤の下（従来通り） */
+#sideCol{ display:flex; flex-direction:column; gap:10px; order:2; }   /* 狭い画面では筐体の下 */
+#sideCol > #bgStrip{ order:1; }      /* 縦積み時は 状態表 → 強化（従来順） */
+#sideCol > #upgPanel{ order:2; }
 
-/* 強化パネルを画面左端へ（広い画面のみ）。筐体（盤）は中央の列のまま。 */
+/* 左端の列 = 強化パネル + 状態表（広い画面のみ2カラム）。筐体の直下はタブ切り替えのみ。 */
 @media (min-width: 940px){
   #app{ max-width:1060px; display:grid; gap:14px;
         grid-template-columns:minmax(280px, 340px) minmax(0, 520px);
         justify-content:center; align-items:start; }
-  #upgPanel{ grid-column:1; grid-row:1; position:sticky; top:12px; align-self:start;
-             max-height:calc(100vh - 24px); overflow:auto; }
+  #sideCol{ grid-column:1; grid-row:1; position:sticky; top:12px; align-self:start;
+            max-height:calc(100vh - 24px); overflow:auto; }
+  #sideCol > #bgStrip{ order:2; }    /* 左列では 強化 → 状態表 */
+  #sideCol > #upgPanel{ order:1; }
   #mainCol{ grid-column:2; grid-row:1; }
 }
 
