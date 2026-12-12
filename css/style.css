@@ -10,6 +10,18 @@ html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
   overscroll-behavior:none; }
 body{ display:flex; justify-content:center; min-height:100vh; user-select:none; }
 #app{ width:100%; max-width:520px; display:flex; flex-direction:column; gap:10px; padding:12px 12px 24px; }
+#mainCol{ display:flex; flex-direction:column; gap:10px; min-width:0; order:1; }
+#upgPanel{ order:2; }                     /* 狭い画面では盤の下（従来通り） */
+
+/* 強化パネルを画面左端へ（広い画面のみ）。筐体（盤）は中央の列のまま。 */
+@media (min-width: 940px){
+  #app{ max-width:1060px; display:grid; gap:14px;
+        grid-template-columns:minmax(280px, 340px) minmax(0, 520px);
+        justify-content:center; align-items:start; }
+  #upgPanel{ grid-column:1; grid-row:1; position:sticky; top:12px; align-self:start;
+             max-height:calc(100vh - 24px); overflow:auto; }
+  #mainCol{ grid-column:2; grid-row:1; }
+}
 
 header{ display:flex; align-items:baseline; justify-content:space-between; }
 header h1{ font-size:17px; margin:0; letter-spacing:.08em; color:var(--gold); }

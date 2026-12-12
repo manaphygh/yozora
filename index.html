@@ -8,6 +8,12 @@
 </head>
 <body>
 <div id="app">
+  <div id="upgPanel" class="panel">
+    <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
+    <div id="upgList"></div>
+  </div>
+
+  <div id="mainCol">
   <header>
     <h1>インクリスマパチピンボール</h1>
     <div id="totalScore">スコア <b>0</b></div>
@@ -39,16 +45,12 @@
     <div class="line"><span class="k">⚪ ピンボール</span><span class="v" id="bgLine3">-</span></div>
   </div>
 
-  <div class="panel">
-    <h3 id="upgTitle">強化（スマートボール玉で購入）</h3>
-    <div id="upgList"></div>
-  </div>
-
   <nav id="tabs">
     <button data-layer="smartball" class="on">スマートボール</button>
     <button data-layer="pachinko">パチンコ</button>
     <button data-layer="pinball">ピンボール</button>
   </nav>
+  </div>
 </div>
 
 <div id="overlay" style="display:none">
