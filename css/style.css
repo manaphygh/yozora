@@ -9,7 +9,14 @@ html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
   font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic',system-ui,sans-serif;
   overscroll-behavior:none; }
 body{ display:flex; justify-content:center; min-height:100vh; user-select:none; }
-#app{ width:100%; max-width:520px; display:flex; flex-direction:column; gap:10px; padding:12px 12px 24px; }
+/* ── 盤サイズ ── 3台すべて 450x720（同一比率 0.625）で共有。
+   盤幅は「縦解像度にちょうど収まる」よう vh から逆算する（1.5倍規模）。
+   canvas の backing store は js/13-loop.js resizeCanvas で CSS幅 × devicePixelRatio
+   して決まるため、大きくしても解像度は落ちない。 */
+:root{ --boardRatio: 0.625;            /* 450 / 720（3台共通の実寸比率） */
+       --chromeV: 216px;               /* 盤以外の縦占有: header25 + resBox64 + tabs41 + 間隔30 + 余白36 + 額縁16 + 余裕 */
+       --boardW: max(380px, calc((100vh - var(--chromeV)) * var(--boardRatio))); }
+#app{ width:100%; max-width:calc(var(--boardW) + 24px); display:flex; flex-direction:column; gap:10px; padding:12px 12px 24px; }
 #mainCol{ display:flex; flex-direction:column; gap:10px; min-width:0; order:1; }
 #sideCol{ display:flex; flex-direction:column; gap:10px; order:2; }   /* 狭い画面では筐体の下 */
 #sideCol > #bgStrip{ order:1; }      /* 縦積み時は 状態表 → 強化（従来順） */
@@ -17,8 +24,8 @@ body{ display:flex; justify-content:center; min-height:100vh; user-select:none; 
 
 /* 左端の列 = 強化パネル + 状態表（広い画面のみ2カラム）。筐体の直下はタブ切り替えのみ。 */
 @media (min-width: 940px){
-  #app{ max-width:1060px; display:grid; gap:14px;
-        grid-template-columns:minmax(280px, 340px) minmax(0, 520px);
+  #app{ max-width:calc(var(--boardW) + 24px + 14px + 360px); display:grid; gap:14px;
+        grid-template-columns:minmax(280px, 360px) minmax(0, var(--boardW));
         justify-content:center; align-items:start; }
   #sideCol{ grid-column:1; grid-row:1; position:sticky; top:12px; align-self:start;
             max-height:calc(100vh - 24px); overflow:auto; }

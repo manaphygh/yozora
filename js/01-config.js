@@ -41,7 +41,7 @@ const CONFIG = {
     ],
     // 台レイアウト（見た目専用: 経済は pipes 表サンプリングで独立 → rawExpect再キャリブ不要）
     geo: {
-      pegs: { rows: [150, 225, 300], cols: 5, x0: 42, spacing: 70, offset: 35, margin: 26 },
+      pegs: { rows: [150, 225, 300], cols: 5, x0: 52.5, spacing: 87.5, offset: 43.75, margin: 32.5 }, // x は 450x720 準拠（旧360幅の1.25倍）
       pipeTop: 490,
       resolveY: 555,                   // 玉の消滅ライン（y - ballR > resolveY）
       maxLife: 15,
@@ -166,30 +166,31 @@ const CONFIG = {
       maxPerPlay: 1,
     },
     // 台レイアウト（実物理: フリッパー/釘/スリング/ゲートが期待スコアに影響 → 変更後は rawExpect 再キャリブ必須）
+    // ★x 座標は 450x720 準拠（旧 360x720 から x を 1.25 倍。パチンコ盤と同一比率に合わせた）
     geo: {
-      pegs: { rows: [250, 295, 340, 385, 430, 475], cols: 5, x0: 42, spacing: 70, offset: 35, margin: 26 },
-      channel: { x0: 170, x1: 190, top: 26, bottom: 532 }, // 発射チャネル（チャネル内釘は装飾・非衝突）
+      pegs: { rows: [250, 295, 340, 385, 430, 475], cols: 5, x0: 52.5, spacing: 87.5, offset: 43.75, margin: 32.5 },
+      channel: { x0: 212.5, x1: 237.5, top: 26, bottom: 532 }, // 発射チャネル（チャネル内釘は装飾・非衝突）
       enterY: 430, enterPad: 4,        // launching → メインフィールド入口判定
-      pocket: { y: 572, x0: 150, x1: 210, centerDepth: 60 }, // ギャター線 + 中央ドレインの描画深さ
+      pocket: { y: 572, x0: 187.5, x1: 262.5, centerDepth: 60 }, // ギャター線 + 中央ドレインの描画深さ
       drainY: 20,                      // 中央ドレイン = boardH + drainY（画面外落下）
       airDrag: 0.9995, maxSpeed: 2200,
       top: { y: 35, rest: 0.42, vxDamp: 0.5 }, // 天板
       pegJitter: 12, pegCd: 0.15,
-      gates: [ { x: 112, y: 440 }, { x: 180, y: 440 }, { x: 248, y: 440 } ],
+      gates: [ { x: 140, y: 440 }, { x: 225, y: 440 }, { x: 310, y: 440 } ],
       gate: { sensor: 6, cd: 0.15 },
-      slings: [ { x: 60, y: 505, r: 22 }, { x: 300, y: 505, r: 22 } ],
+      slings: [ { x: 75, y: 505, r: 22 }, { x: 375, y: 505, r: 22 } ],
       sling: { rest: 1.6, boost: 420, cd: 0.25 },
       flip: {
-        len: 60, r: 8, restitution: 0.35, upThresh: 0.35,
+        len: 75, r: 8, restitution: 0.35, upThresh: 0.35,
         flippers: [                      // 角度は度（コード側でラジアン変換）
-          { x: 128, y: 548, rest: 30, active: -14 },
-          { x: 232, y: 548, rest: 150, active: 194 },
+          { x: 160, y: 548, rest: 30, active: -14 },
+          { x: 290, y: 548, rest: 150, active: 194 },
         ],
       },
       saverKick: { vyK: 0.6, vyAdd: 180, vxK: 0.6, vxAdd: 60 }, // セーバー回収のブースト
       stall: { yBelow: 130, yAbove: 580, speedBelow: 40, after: 2, kickVx: 140, kickVxVar: 120, kickVy: 120, kickVyVar: 100 }, // 滞留対策（フィールド域）
       launch: { yOff: 8, vx: 6, vy: 1600, vyVar: 60 }, // プランジャー発射
-      tapFlip: { left: 160, right: 200 }, // タップ領域（左 < left / 右 > right / 中央=発射）
+      tapFlip: { left: 200, right: 250 }, // タップ領域（左 < left / 右 > right / 中央=発射）
       pop: { rise: 26, life: 1, clamp: 22 },
       endFx: 1.4,                        // プレイ終了演出の時間（秒）
     },

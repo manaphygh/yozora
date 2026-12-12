@@ -45,7 +45,7 @@ function buildPbSegs() {
 let PB_SEGS_CHANNEL = buildPbSegs();
 
 // フリッパー（画面座標 y下向き・実ピンボール風のV字）:
-// rest 30°/150°（下向き内側）でチップが中央(180,578)で対面 → 玉は中央に落ちてVに載る
+// rest 30°/150°（下向き内側）でチップが中央(225,585)で対面 → 玉は中央に落ちてVに載る
 // active -14°/194°（上向き）でチップが交差 → クリンプ&打ち上げ。スイング44°≒0.06秒
 function makeFlippers() {
   return PG.flip.flippers.map(function (f) {
