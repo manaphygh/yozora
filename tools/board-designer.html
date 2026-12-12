@@ -71,6 +71,8 @@ aside{background:#12161f;overflow-y:auto;overflow-x:hidden}
 </div>
 <div class="grp">
 <button id="bLock" title="枠（外周弧・直壁）を編集可能にする">枠ロック</button>
+<span class="zoomlbl" id="autoLbl" style="width:120px;text-align:left"></span>
+<button id="bDropAuto" title="自動保存した編集を捨て、js/07-board.js の内容で開き直す">自動保存を破棄</button>
 </div>
 <div class="sep"></div>
 <div class="grp" style="margin-left:auto">
@@ -294,6 +296,43 @@ function fromLocal(p,lx,ly){
 function snapPos(v){return doc.snap?Math.round(v/doc.grid)*doc.grid:Math.round(v);}
 function snapPoint(p){return {x:snapPos(p.wx),y:snapPos(p.wy)};}
 
+/* ================= 自動保存（localStorage）=================
+   編集内容はメモリ上だけなので、ブラウザを閉じると消える。ここで定期的に残す。
+   復元は起動時に自動（「破棄して js/07-board.js の内容で始める」も可能）。 */
+const LSKEY='sao-yozora-designer:autosave';
+let autoSaveT=null,autoSavedAt=0,dirty=false,booted=false;
+function autoSaveNow(){
+  try{
+    localStorage.setItem(LSKEY,JSON.stringify({t:Date.now(),doc:doc}));
+    autoSavedAt=Date.now();dirty=false;
+    const el=$('#autoLbl');
+    if(el){const d=new Date();el.textContent='自動保存 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');}
+  }catch(_){
+    const el=$('#autoLbl');if(el)el.textContent='自動保存 不可';
+  }
+}
+function markDirty(){
+  if(!booted)return;                 // 起動直後の初期描画では保存しない（無編集で復元ダイアログを出さない）
+  dirty=true;
+  if(autoSaveT)clearTimeout(autoSaveT);
+  autoSaveT=setTimeout(()=>{autoSaveT=null;autoSaveNow();},900);
+}
+function loadAuto(){
+  try{
+    const raw=localStorage.getItem(LSKEY);
+    if(!raw)return null;
+    const o=JSON.parse(raw);
+    if(!o||!o.doc||!o.doc.boards||!o.doc.boards.pachinko)return null;
+    return o;
+  }catch(_){return null;}
+}
+window.addEventListener('beforeunload',e=>{
+  if(!dirty)return;
+  markDirty();      // 直前の編集も書き出しておく
+  e.preventDefault();
+  e.returnValue='';
+});
+
 /* ================= history (snapshot based) ================= */
 let undoStack=[],redoStack=[];
 function pushHist(pre){
@@ -301,6 +340,7 @@ function pushHist(pre){
   if(undoStack.length>100)undoStack.shift();
   redoStack.length=0;
   refreshToolBtns();
+  markDirty();
 }
 function setDoc(d){
   doc=d;
@@ -428,6 +468,7 @@ let rq=false,hoverId=null,marquee=null;
 function requestRender(){
   if(rq)return;
   rq=true;
+  markDirty();                       // 編集があれば自動保存予約（900ms 後に 1 回書き出し）
   requestAnimationFrame(()=>{rq=false;render();});
 }
 function rrect(c2,x,y,w,h,r){
@@ -1797,14 +1838,43 @@ window.__bd={
 };
 (function init(){
   seedAll();
+  const a=loadAuto();
+  let restored=false;
+  if(a&&a.doc.boards.pachinko.parts&&a.doc.boards.pachinko.parts.length){
+    if(confirm('前回このツールで編集した盤（'+a.doc.boards.pachinko.parts.length+'部品 / '+
+      new Date(a.t).toLocaleString()+ ' に自動保存）を復元しますか？\n\n' +
+      '［OK］= 自動保存した盤を復元\n［キャンセル］= js/07-board.js の内容で始めます（自動保存は消します）')){
+      doc=normDoc(a.doc);
+      seedAll();                       // 自動保存に無い部品は補わない（parts が有れば何もしない）
+      restored=true;
+      autoSavedAt=a.t;
+    }else{
+      try{localStorage.removeItem(LSKEY);}catch(_){}
+    }
+  }
   buildPalette();
   buildTabs();
   rebuildProps();
   refreshToolBtns();
   syncFlagBtns();
   fitView();
-  toast('ready');
+  const el=$('#autoLbl');
+  if(el)el.textContent=autoSavedAt?('自動保存 '+new Date(autoSavedAt).toLocaleTimeString()):'自動保存待機';
+  toast(restored?'自動保存から復元しました':'ready');
+  booted=true;                       // ここ以降の編集だけを自動保存する
 })();
+$('#bDropAuto').addEventListener('click',()=>{
+  if(!confirm('自動保存した編集を捨て、js/07-board.js の内容で開き直します。よろしいですか？'))return;
+  try{localStorage.removeItem(LSKEY);}catch(_){}
+  undoStack=[];redoStack=[];
+  setDoc(newDoc());seedAll();
+  sel=[];unlockFrame=false;
+  const lb=$('#bLock');if(lb){lb.classList.remove('on');lb.textContent='枠ロック';}
+  for(const k in bgImgs)bgImgs[k]=null;
+  buildTabs();markArmed(null);fitView();
+  const el=$('#autoLbl');if(el)el.textContent='自動保存 破棄しました';
+  toast('js/07-board.js の内容に戻しました');
+});
 
 </script>
 </body>
