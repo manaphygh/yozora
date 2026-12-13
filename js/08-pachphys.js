@@ -52,6 +52,7 @@ function PachinkoPhysics(board, opts) {
   this.launchV = opts.launchV != null ? opts.launchV : 3400;
   this.launchVJit = opts.launchVJit != null ? opts.launchVJit : 170;
   this.launchXJit = opts.launchXJit != null ? opts.launchXJit : 3;
+  this.launchAngle = opts.launchAngle != null ? opts.launchAngle : -90;   // 度。-90=真上 / 180=真左 / 195=左上がり
   this.rightX = opts.rightX != null ? opts.rightX : 338;
   this.rightV = opts.rightV != null ? opts.rightV : 3000;
   this.stallSpeed = opts.stallSpeed != null ? opts.stallSpeed : 45;
@@ -167,10 +168,16 @@ PachinkoPhysics.prototype.launch = function (mode) {
   let b;
   if (mode === 'right') {
     const sx = this.rightX + (r() * 2 - 1) * 2;
-    b = { x: sx, y: this.launchY, vx: (r() * 2 - 1) * 15, vy: -(this.rightV + r() * 120), mode: 'right' };
+    const ar = (this.launchAngle != null ? this.launchAngle : -90) * Math.PI / 180;
+    const rv = this.rightV + r() * 120;
+    b = { x: sx, y: this.launchY, vx: rv * Math.cos(ar) + (r() * 2 - 1) * 10, vy: rv * Math.sin(ar), mode: 'right' };
   } else {
     const sx = this.launchX + (r() * 2 - 1) * this.launchXJit;
-    b = { x: sx, y: this.launchY, vx: (r() * 2 - 1) * 60, vy: -(this.launchV + (r() * 2 - 1) * this.launchVJit), mode: 'left' };
+    // launchAngle: 発射角（度。画面座標で -90=真上、180=真左、195=左上がり）。
+    // 既定は -90（従来の真上発射）なので launchAngle を渡さない盤は挙動不変。
+    const a = (this.launchAngle != null ? this.launchAngle : -90) * Math.PI / 180;
+    const v = this.launchV + (r() * 2 - 1) * this.launchVJit;
+    b = { x: sx, y: this.launchY, vx: v * Math.cos(a) + (r() * 2 - 1) * 40, vy: v * Math.sin(a), mode: 'left' };
   }
   b.px = b.x; b.py = b.y; b.age = 0; b.slow = 0;
   b.flipDecided = false;

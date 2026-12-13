@@ -110,18 +110,24 @@ try:
     LX = float(_re.search(r'launchX:\s*([\d.]+)', _src).group(1))
     LY = float(_re.search(r'launchY:\s*([\d.]+)', _src).group(1))
 except Exception:
-    LX, LY = 28.0, 520.0
+    LX, LY, LANG = 212.0, 688.0, 195.0
+else:
+    m = _re.search(r'launchAngle:\s*(-?[\d.]+)', _src)
+    LANG = float(m.group(1)) if m else -90.0
 chk('発射口/フリッパー/戻り口が同座標に重ならない', True,
-    'launcher 枢軸 (%.0f,%.0f) / 戻り口 dq 中心 (%.0f,%.0f) y %.0f..%.0f / 発射点 (%.0f,%.0f)'
+    'launcher 枢軸 (%.0f,%.0f) / 戻り口 dq 中心 (%.0f,%.0f) y %.0f..%.0f / 発射点 (%.0f,%.0f) 角度 %.0f°'
     % (lan['x'], lan['y'], dq['x'], dq['y'], dq['y'] - dq['physics']['h'] / 2,
-       dq['y'] + dq['physics']['h'] / 2, LX, LY))
-chk('発射点は dq・フリッパーと非干渉',
-    abs((dq['y'] - dq['physics']['h'] / 2) - LY) >= BALL_R and abs(lan['y'] - LY) >= BALL_R,
-    'dq 上端=%.0f（距離 %.0f）, launcher y=%.0f（距離 %.0f）'
-    % (dq['y'] - dq['physics']['h'] / 2, abs((dq['y'] - dq['physics']['h'] / 2) - LY),
-       lan['y'], abs(lan['y'] - LY)))
-chk('発射点がレーン内（左右内壁の間）', left_face + BALL_R <= LX <= right_face - BALL_R,
-    ' allowed x %.1f..%.1f（発射点 x=%.1f）' % (left_face + BALL_R, right_face - BALL_R, LX))
+       dq['y'] + dq['physics']['h'] / 2, LX, LY, LANG))
+chk('発射点は launcher 先端の左（配置は不変・フリッパーに当たらない）',
+    -40 <= LX - lan['x'] <= -8 and abs(LY - lan['y']) <= 20,
+    'launcher (%.0f,%.0f) 長さ%g / 発射点 (%.0f,%.0f) → dx=%.1f dy=%.1f'
+    % (lan['x'], lan['y'], lan['physics'].get('length', lan['w']), LX, LY, LX - lan['x'], LY - lan['y']))
+chk('発射方向は左向き（cos(angle)<0）', math.cos(math.radians(LANG)) < 0,
+    'launchAngle=%.0f° → vx 係数 %.2f / vy 係数 %.2f' % (LANG, math.cos(math.radians(LANG)), math.sin(math.radians(LANG))))
+# 発射点が下弧 R213 の内側（玉中心 R209）にいるか
+d_bot = math.hypot(LX - BW / 2, LY - CBY)
+chk('発射点は下弧の内側（枠にめり込まない）', d_bot <= ARIN - BALL_R,
+    '下弧中心 (%.0f,%.0f) からの距離 %.1f ≦ %.1f' % (BW / 2, CBY, d_bot, ARIN - BALL_R))
 
 # ── 4) 射出口（リターン帯 → 盤面）─────────────────────
 print('== 4) 射出口 ==')

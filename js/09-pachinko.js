@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /* ════════════════════════════════════════════════════════════════
    ⑥-b パチンコ層（実物理 PachinkoPhysics + SAO夜空板 + 出玉トレー）
@@ -29,22 +29,21 @@ const PC_SKY = (function () {
   return a;
 })();
 
-/* ── 物理オプション（task7: 胶囊盤 360x720。左舷の直線に沿った発射レーン）──
-   launchX/rightX = 左レーン中心 x=28（枠 w1 内縁 x=16 / レーン内側壁 wj x=42 の間）。
-     **左打ち・右打ちとも同じレーン**を使う。選択理由: 右打ちだけを電チュー直入れにすると、
-     上端リターン帯(kT1/kT2 + kD1/kD2)と GO/FAIR の配線が右打ちで無経路になり「FAIR 5玉に1玉」の
-     機械構造と切り離される。実機も右打ちは同じ打ち出し口を使う（特図2は電チュー側のゲートで受ける）。
-   launchV: レーン内発射点(28,470) から上端弧を回って射出口(y≈180)へ登り切る値（4200 のまま。未調整）。
-     発射点は w1/wj のレーン区間(220..500) **内**、フリッパー(486) の上、戻り口 dq(540) の上に置く。
-     レーン区間より下で打ち出すと案内壁がないため玉がレーンを上がれない（task8 で実測）。
-   flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
-   stallKick: 钉間で挟まった玉が1ホップで抜け切る程度（実機にない人工的エネルギー注入なので最小限）
-   hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
-     当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
-     → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
+/* ── 物理オプション（task9: 450x720 盤。発射は下部の launcherフリッパー位置から**左方向**）──
+    launcher 部品が (212,695) へ移動した（designer 編集）。盤の配置は一切変えない。
+    下部で玉が滞留していた為、発射点を launcher 先端の左（フリッパーに当たらない位置）に置き、**角度 195°（真左＋少し上）**で
+    打ち出す。玉は下部弧に沿って左へ走り、左舷（w1 内縁 x=16 / wj 内側面 x=32.5）を登る。
+    launchAngle: 度。-90=真上（旧来）、180=真左、195=左上がり。
+    launchV: 4200 のまま（未調整。確率的な詰めはしない／実測のみ）。
+    rightX/rightV: 右打ちも同じ発射点を使う（実機準拠）。
+    flip: 廃止（FAIR START は state.pachinko.fairCycle の機械式カウンタ。RNGコイン/gateフリッパー不要）
+    stallKick: 钉間で挟まった玉が1ホップで抜け切る程度（実機にない人工的エネルギー注入なので最小限）
+    hesoTarget(隐藏チャネル): 残す。回転体は 2D では「半径44のソリッド円盤」なので、
+      当たり穴（1/3）が輪の内部を通して直下 HEART へ落とす経路が物理的に通せない。
+      → 08-pachphys.js hitRotor の b.channel 経路（コメント参照）。*/
 function pachPhysOpts() { return { g: 9500, ballR: 7, dragC: 0.12,
-  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 28, launchY: 470,
-  rightX: 28, rightV: 3800,
+  launchV: 4200, launchVJit: 100, launchXJit: 2.5, launchX: 194, launchY: 688, launchAngle: 195,
+  rightX: 194, rightV: 3800,
   stallKick: [160, 300], maxLife: 25 }; }
 function rebuildPcPhys() {
   PC_PHYS = new PachinkoPhysics(BOARD_PC, pachPhysOpts());
@@ -398,9 +397,10 @@ function pachinkoRender() {
     }
     c.globalAlpha = 1;
   }
-  // 発射レーン(左舷 x=16..39.5 / y 220..500)内部グロー(inSes=赤)
+  // 発射点まわり（launcher 部品 + 発射点。左方向へ撃つので下弧付近を淡く光らす）
+  const pL = BOARD_PC.parts.find(function (p) { return p.id === 'launcher'; });
   c.fillStyle = inSes ? 'rgba(255,120,120,0.16)' : 'rgba(120,130,170,0.07)';
-  c.fillRect(16, 220, 23.5, 280);
+  if (pL) c.fillRect(pL.x - 96, pL.y - 34, 110, 40);
   // 板部品(static)を kind 別で描画。フリッパー・回転体は動的に後で上書き
   for (const part of BOARD_PC.parts) {
     if (part.kind === 'flipper' || part.kind === 'rotor') continue;
@@ -409,14 +409,28 @@ function pachinkoRender() {
   // 動的: フリッパー(エンジン角)・回転体(視覚回転 pc.rot)
   for (const f of PC_PHYS.flippers) drawPcFlipper(c, f);
   for (const r of PC_PHYS.rotors) drawPcRotor(c, r, pc.rot);
-  // 道の目印（発射レーン/射出口/左道/右道/戻り道を見せる。部品ではなく描画のみ。座標は 450x720 準拠）
+  // 道の目印（発射点/射出口/電チュー。部品ではなく描画のみ。座標は板から導出）
   c.font = '700 9px sans-serif'; c.textAlign = 'left';
-  c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射', 18, 516);
-  c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', 300, 150);
-  c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(344, 156); c.lineTo(368, 174); c.moveTo(368, 174); c.lineTo(359, 172); c.moveTo(368, 174); c.lineTo(366, 164); c.stroke();
-  c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
-  c.fillText(inSes ? '電チュー 開' : '電チュー 閉', 292, 640);
+  const pKd = BOARD_PC.parts.find(function (p) { return p.id === 'kD1'; });
+  const pCh = BOARD_PC.parts.find(function (p) { return p.physics && p.physics.startTag === 'chucker'; });
+  if (pL) {
+    c.fillStyle = 'rgba(127,212,255,.6)'; c.fillText('発射 ←', pL.x - 62, pL.y - 16);
+    c.strokeStyle = 'rgba(127,212,255,.6)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(pL.x - 26, pL.y - 20); c.lineTo(pL.x - 62, pL.y - 20);
+    c.lineTo(pL.x - 54, pL.y - 24); c.moveTo(pL.x - 62, pL.y - 20); c.lineTo(pL.x - 54, pL.y - 16); c.stroke();
+  }
+  if (pKd) {                                   // レール終端 = 射出口
+    const A = pKd.physics, a1 = A.a1 * Math.PI / 180;
+    const ex = pKd.x + A.radius * Math.sin(a1), ey = pKd.y - A.radius * Math.cos(a1);
+    c.fillStyle = 'rgba(255,209,102,.75)'; c.fillText('射出口', ex - 70, ey - 10);
+    c.strokeStyle = 'rgba(255,209,102,.6)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(ex - 26, ey - 14); c.lineTo(ex - 2, ey - 14);
+    c.lineTo(ex - 10, ey - 18); c.moveTo(ex - 2, ey - 14); c.lineTo(ex - 10, ey - 10); c.stroke();
+  }
+  if (pCh) {
+    c.fillStyle = inSes ? 'rgba(255,140,140,.85)' : 'rgba(150,160,195,.5)';
+    c.fillText(inSes ? '電チュー 開' : '電チュー 閉', pCh.x - 20, pCh.y + 26);
+  }
   // 玉(球半径=エンジン ballR。右打ち/チャネル/rotor捕獲=金)
   const br = PC_PHYS.ballR;
   for (const b of PC_PHYS.balls) {

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 tools/sim-board.py -- board-layout validator for the sao-yozora pachinko board.
@@ -32,7 +32,8 @@ ANNUL_LOG = []               # 弧が「外側へ押し出した」事例（構�
 G = 9500.0
 BALL_R = 7.0
 DRAG = 0.12
-LAUNCH_X, LAUNCH_Y = 28.0, 470.0  # task8: 胶囊盤(450x720) の左舷レーン内（js/09-pachinko.js と同期）
+LAUNCH_X, LAUNCH_Y = 194.0, 688.0  # js/09-pachinko.js と同期（launcher(212,695) の上／左方向発射）
+LAUNCH_ANGLE = 195.0               # 度。-90=真上 / 180=真左 / 195=左上がり
 LAUNCH_V, LAUNCH_VJIT, LAUNCH_XJIT = 4200.0, 100.0, 2.5
 STALL_SPEED, STALL_TIME, STALL_KICK = 45.0, 1.6, (160.0, 300.0)
 MAX_LIFE = 25.0
@@ -243,9 +244,11 @@ def main():
 
     for bi in range(NBALLS):
         launch_t = bi / LAUNCH_RATE      # 実機同律: launchRate 玉/秒で等間隔打ち出し
+        _a = math.radians(LAUNCH_ANGLE)
+        _v = LAUNCH_V + (random.random() * 2 - 1) * LAUNCH_VJIT
         b = {"x": LAUNCH_X + (random.random() * 2 - 1) * LAUNCH_XJIT, "y": LAUNCH_Y,
-             "vx": (random.random() * 2 - 1) * 60,
-             "vy": -(LAUNCH_V + (random.random() * 2 - 1) * LAUNCH_VJIT)}
+             "vx": _v * math.cos(_a) + (random.random() * 2 - 1) * 40,
+             "vy": _v * math.sin(_a)}
         b["px"], b["py"], b["age"], b["slow"] = b["x"], b["y"], 0.0, 0.0
         b["rotorRoute"] = False
         b["channel"] = False
