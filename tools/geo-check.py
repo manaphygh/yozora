@@ -125,27 +125,36 @@ chk('発射点がレーン内（左右内壁の間）', left_face + BALL_R <= LX
 
 # ── 4) 射出口（リターン帯 → 盤面）─────────────────────
 print('== 4) 射出口 ==')
-d1, d2 = arc_ends('kD1'), arc_ends('kD2')
-print('  kD1 center=(%.0f,%.0f) R=%g a %g..%g end0=(%.1f,%.1f) end1=(%.1f,%.1f)'
-      % (d1[0], d1[1], d1[2], d1[5], d1[6], d1[3][0], d1[3][1], d1[4][0], d1[4][1]))
-print('  kD2 center=(%.0f,%.0f) R=%g a %g..%g end0=(%.1f,%.1f) end1=(%.1f,%.1f)'
-      % (d2[0], d2[1], d2[2], d2[5], d2[6], d2[3][0], d2[3][1], d2[4][0], d2[4][1]))
-lane_band = (d1[2] + parts['kD1']['physics']['thickness'] / 2 + BALL_R,
+# 内側レール = 枠弧より小さい半径の弧（designer で分割/統合されても動くように id 依存をやめた）
+rails = [p for p in B['parts'] if p['kind'] == 'curve' and p['physics']['radius'] < t1[2]]
+rail_ends = [(p['id'],) + arc_ends(p['id']) for p in rails]
+for rid, cx, cy, rr, e0, e1, a0, a1, th in rail_ends:
+    print('  %s center=(%.0f,%.0f) R=%g a %g..%g end0=(%.1f,%.1f) end1=(%.1f,%.1f)'
+          % (rid, cx, cy, parts[rid]['physics']['radius'], a0, a1, e0[0], e0[1], e1[0], e1[1]))
+chk('内側レール（リターン帯）が存在する', bool(rail_ends), 'ids=%s' % [r[0] for r in rail_ends])
+rail_r = max(parts[r[0]]['physics']['radius'] for r in rail_ends) if rail_ends else 0
+lane_band = (rail_r + (parts[rail_ends[0][0]]['physics']['thickness'] / 2 if rail_ends else 0) + BALL_R,
              t1[2] - parts['kT1']['physics']['thickness'] / 2 - BALL_R)   # 帯の玉中心範囲 [内, 外]
 chk('リターン帯に幅がある（玉が通れる）', lane_band[1] - lane_band[0] >= 2 * BALL_R,
-    '玉中心 R %.1f..%.1f → 帯幅 %.1fpx（枠弧 164..172 / 内側レール 115..121）'
-    % (lane_band[0], lane_band[1], lane_band[1] - lane_band[0]))
-exit_pt = d2[4]
-chk('射出口（kD2 終端）は盤内', INX0 + BALL_R <= exit_pt[0] <= INX1 - BALL_R,
-    '出口 (%.1f,%.1f) の直下に口 go: %s' % (exit_pt[0], exit_pt[1], parts['go']['id']))
-go = parts['go']
-chk('射出口→go が同一鉛直帯（落ちる口が塞がっていない）',
-    abs(go['x'] - exit_pt[0]) <= go['physics']['w'] / 2,
-    '出口 x=%.1f / go x %.1f..%.1f（中心 %.0f, 幅 %g）'
-    % (exit_pt[0], go['x'] - go['physics']['w'] / 2, go['x'] + go['physics']['w'] / 2, go['x'], go['physics']['w']))
-walls_mid = [pid for pid, p in parts.items() if p['kind'] == 'wall'
-             and exit_pt[1] < p['y'] < go['y'] and abs(p['x'] - go['x']) < 20 and pid not in ('w1', 'w2', 'wj')]
-chk('出口〜GO の間に横断壁なし', not walls_mid, 'found=%s' % (walls_mid or 'none'))
+    '玉中心 R %.1f..%.1f → 帯幅 %.1fpx' % (lane_band[0], lane_band[1], lane_band[1] - lane_band[0]))
+# 帯の出口 = 角度が最も進んだ弧終端
+def _span_end(r):
+    return r[5]
+exit_pt = _span_end(rail_ends[-1]) if rail_ends else (0, 0)
+gofirst = [p for p in B['parts'] if p['kind'] == 'mouth' and p['physics'].get('startTag') == 'go']
+go = gofirst[0] if gofirst else None
+chk('射出口（レール終端）は盤内', INX0 + BALL_R <= exit_pt[0] <= INX1 - BALL_R,
+    '出口 (%.1f,%.1f) / go口=%s' % (exit_pt[0], exit_pt[1], go['id'] if go else '無し'))
+if go:
+    chk('射出口→go が同一鉛直帯（落ちる口が塞がっていない）',
+        abs(go['x'] - exit_pt[0]) <= go['physics']['w'] / 2,
+        '出口 x=%.1f / %s x %.1f..%.1f（中心 %.0f, 幅 %g）'
+        % (exit_pt[0], go['id'], go['x'] - go['physics']['w'] / 2, go['x'] + go['physics']['w'] / 2, go['x'], go['physics']['w']))
+    walls_mid = [p['id'] for p in B['parts'] if p['kind'] == 'wall'
+                 and exit_pt[1] < p['y'] < go['y'] and abs(p['x'] - go['x']) < 20 and p['id'] not in ('w1', 'w2', 'wj')]
+    chk('出口〜GO の間に横断壁なし', not walls_mid, 'found=%s' % (walls_mid or 'none'))
+else:
+    chk('GO 口（startTag=go）が存在する', False, 'startTag=go の口が見つからない')
 
 # ── 5) 口の寸法・位置・判定種別 / 6) 盤内収まり ────────
 print('== 5) 口（mouth / hole / rotor）==')
@@ -155,10 +164,10 @@ def inside_play(x, y, pad):
     if y < CTY and (x - BW / 2) ** 2 + (y - CTY) ** 2 > (ARIN - pad) ** 2: return False
     if y > CBY and (x - BW / 2) ** 2 + (y - CBY) ** 2 > (ARIN - pad) ** 2: return False
     return True
-print('  %-6s %-6s %8s %6s %6s  %s' % ('id', 'kind', 'center', 'w', 'h', '判定/属性'))
-for pid in ('go', 'fair', 'mc', 'plus', 'ch', 'dq', 'dn', 'do', 'rotor'):
-    p = parts[pid]; A = p['physics']
-    kind = p['kind']
+print('  %-16s %-6s %8s %6s %6s  %s' % ('id', 'kind', 'center', 'w', 'h', '判定/属性'))
+mouths = [p for p in B['parts'] if p['kind'] in ('mouth', 'hole', 'plus', 'rotor')]
+for p in mouths:
+    A = p['physics']; kind = p['kind']
     if kind == 'rotor':
         dims = '%.0f' % A['rx'], '%.0f' % A['ry']
         attr = 'captured rotor（holes=%d orange=%s capture+22）' % (A['holes'], A['orange'])
@@ -168,23 +177,30 @@ for pid in ('go', 'fair', 'mc', 'plus', 'ch', 'dq', 'dn', 'do', 'rotor'):
                (' + closedLeft(閉じ跳ね返し)' if A.get('closedLeft') else '') + \
                (' + drainTag' if A.get('drainTag') else '') + \
                (' + startTag=%s' % A['startTag'] if A.get('startTag') else '')
-    print('  %-6s %-6s (%7.1f,%6.1f) %6s %6s  %s' % (pid, kind, p['x'], p['y'], dims[0], dims[1], attr))
+    print('  %-16s %-6s (%7.1f,%6.1f) %6s %6s  %s' % (p['id'], kind, p['x'], p['y'], dims[0], dims[1], attr))
     if kind != 'rotor':
-        pad = 0 if pid in ('dn', 'do', 'dq') else 2
+        pad = 0 if kind == 'hole' else 2
         hw = A['w'] / 2; hh = A['h'] / 2
         corners = [(p['x'] + sx * hw, p['y'] + sy * hh) for sx in (-1, 1) for sy in (-1, 1)]
-        chk('  %s は盤輪郭内（はみ出しなし）' % pid, all(inside_play(cx, cy, pad) for cx, cy in corners),
+        chk('  %s は盤輪郭内（はみ出しなし）' % p['id'], all(inside_play(cx, cy, pad) for cx, cy in corners),
             '中心(%.0f,%.0f) %.0fx%.0f  最遠角 %.1f' % (p['x'], p['y'], A['w'], A['h'],
             max(math.hypot(cx - BW / 2, cy - CBY) if cy > CBY else math.hypot(cx - BW / 2, cy - CTY) for cx, cy in corners)))
-rot, heso = parts['rotor'], parts['mc']
-gap = (heso['y'] - heso['physics']['h'] / 2) - (rot['y'] + rot['physics']['ry'])
-chk('rotor と ヘソ の上下间隙', 12 <= gap <= 60, 'gap=%.1f（rotor 下端 %.1f → heso 上端 %.1f）'
-    % (gap, rot['y'] + rot['physics']['ry'], heso['y'] - heso['physics']['h'] / 2))
-chk('ヘソは回転体の真下', abs(heso['x'] - rot['x']) <= 12, 'dx=%.1f' % (heso['x'] - rot['x']))
-chk('GO は通過型 / FAIR は通過型', parts['go']['physics'].get('passthrough') and parts['fair']['physics'].get('passthrough'), '')
-chk('電チューは closedLeft', parts['ch']['physics'].get('closedLeft') is True, '')
-chk('アウト口は drainTag 付き穴', all(parts[pid]['kind'] == 'hole' and parts[pid]['physics'].get('drainTag') for pid in ('dn', 'do')), '')
-
+rot = next((p for p in B['parts'] if p['kind'] == 'rotor'), None)
+heso = next((p for p in B['parts'] if p['kind'] == 'mouth' and p['physics'].get('startTag') == 'heso'), None)
+if rot and heso:
+    gap = (heso['y'] - heso['physics']['h'] / 2) - (rot['y'] + rot['physics']['ry'])
+    chk('rotor と ヘソ の上下间隙', 12 <= gap <= 60, 'gap=%.1f（rotor 下端 %.1f → heso 上端 %.1f）'
+        % (gap, rot['y'] + rot['physics']['ry'], heso['y'] - heso['physics']['h'] / 2))
+    chk('ヘソは回転体の真下', abs(heso['x'] - rot['x']) <= 12, 'dx=%.1f' % (heso['x'] - rot['x']))
+fairs = [p for p in B['parts'] if p['kind'] == 'mouth' and p['physics'].get('startTag') == 'fair']
+chk('FAIR 口は通過型', bool(fairs) and fairs[0]['physics'].get('passthrough'),
+    'ids=%s' % [p['id'] for p in fairs])
+chucks = [p for p in B['parts'] if p['kind'] == 'mouth' and p['physics'].get('startTag') == 'chucker']
+chk('電チュー（chucker）は closedLeft', bool(chucks) and all(p['physics'].get('closedLeft') is True for p in chucks),
+    'ids=%s' % [p['id'] for p in chucks])
+holes = [p for p in B['parts'] if p['kind'] == 'hole']
+chk('アウト口は drainTag 付き穴', bool(holes) and all(p['physics'].get('drainTag') for p in holes),
+    'ids=%s' % [p['id'] for p in holes])
 # ── 釘が盤内か・レーンを塞いでいないか ────────────────
 print('== 6) 釘 ==')
 pegs = [p for p in B['parts'] if p['kind'] == 'peg']
@@ -192,10 +208,11 @@ bad = [p['id'] for p in pegs if not inside_play(p['x'], p['y'], p['physics'].get
 lane_block = [p['id'] for p in pegs if left_face - 2 <= p['x'] <= right_face + 14 and wj_y0 <= p['y'] <= wj_y1]
 chk('釘は全て盤輪郭内', not bad, 'n=%d  bad=%s' % (len(pegs), bad or 'none'))
 chk('釘が発射レーンを塞がない', not lane_block, 'bad=%s' % (lane_block or 'none'))
-rotblock = [p['id'] for p in pegs if abs(p['x'] - rot['x']) < rot['physics']['rx'] + 10 and abs(p['y'] - rot['y']) < rot['physics']['ry'] + 10]
+rotblock = [p['id'] for p in pegs if rot and abs(p['x'] - rot['x']) < rot['physics']['rx'] + 10
+            and abs(p['y'] - rot['y']) < rot['physics']['ry'] + 10]
 chk('釘が回転体と重ならない', not rotblock, 'bad=%s' % (rotblock or 'none'))
 heso_lanes = sorted([(p['id'], p['x'], p['y'], p['rot']) for p in B['parts']
-                     if p['kind'] == 'wall' and abs(p['y'] - heso['y']) < 40 and abs(p['x'] - heso['x']) < 60])
+                     if p['kind'] == 'wall' and heso and abs(p['y'] - heso['y']) < 40 and abs(p['x'] - heso['x']) < 60])
 chk('ヘソ周りの案内釘/壁', len(heso_lanes) >= 2, '%s' % heso_lanes)
 
 print('== 結果: OK %d / 警告 %d ==' % (ok, warn))
